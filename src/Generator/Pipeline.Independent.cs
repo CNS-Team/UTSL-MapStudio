@@ -47,7 +47,7 @@ internal sealed partial class Pipeline
             if (seams.Any(s => s.Mismatches != 0 || s.LeftDigest != s.RightDigest)) throw new InvalidDataException("独立标准地图接缝不一致。");
             foreach (var result in results)
             {
-                Stage?.Invoke("UTSL原生离线读图：" + result.Spec.Name, .88 + .02 * results.IndexOf(result));
+                Stage?.Invoke("官方 OTAPI 离线读图：" + result.Spec.Name, .88 + .02 * results.IndexOf(result));
                 await RunWorker(Path.Combine(output, "native-load-" + result.Spec.Role), o.Width, o.Height, o.Seed, o.Difficulty, result.File.Path, ct);
                 using var native = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "native-load-" + result.Spec.Role, "native-result.json")));
                 if (native.RootElement.GetProperty("worldId").GetInt32() != result.WorldId ||

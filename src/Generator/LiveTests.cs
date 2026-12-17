@@ -40,7 +40,7 @@ internal static class LiveTests
         string json = Path.Combine(output, "live-status.json");
         LiveProtocol.WriteStatus(json, new(2, DateTimeOffset.Now, "native", "地形", "真实", .26, .37, 20, 20, 2, 2, 5.1, 2, "actual"));
         Check("status_preserves_native_progress_not_time_estimate", () => LiveProtocol.ReadStatus(json) is { NativeProgress: .26, PassProgress: .37, Pass: "地形" });
-        foreach (var dims in new[] { (4200, 1200), (6400, 1500), (8400, 2400) })
+        foreach (var dims in new[] { (4200, 1200), (6400, 1800), (8400, 2400) })
         {
             var o = new Options { Width = dims.Item1, Height = dims.Item2, Output = output };
             Check($"{o.Width}_overlap80_inset40_all_layers", () => { o.Validate(); return o.Overlap == 80 && o.EdgeInset == 40 && o.Specs()[1].SourceX + 40 == o.Specs()[0].SourceX + o.Width - 40; });

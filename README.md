@@ -2,7 +2,7 @@
 
 开发团队：**流光工作室** · 版权署名：**流光-Pigeon-X**
 
-地图工坊 2.0.1 适配 **Terraria 1.4.6.2**，原生世界格式为 **329**。新增「更多蜘蛛洞」，与「无蜘蛛洞」互斥。
+地图工坊 2.1.0 适配 **Terraria 1.4.6.2**，原生世界格式为 **329**。工坊使用官方 OTAPI.Upcoming 3.3.18 离线生成与读图，服务端使用独立的 OTAPI.USP。独立三图会在寻轨前预留接缝区域。遇到无法完整保护的结构，生成器会停止并提示更换种子或使用连续母图。
 
 面向 UTSL 三联接缝世界的 Windows 桌面地图生成器。Avalonia 暗色界面，实时显示真实图格生成进度；支持特殊种子、基础环境补全和生成后的三联世界长图。
 
@@ -39,7 +39,7 @@ dependency-manifest.json   本地原生引擎 / TEdit 依赖的 bytes / SHA256 �
 
 需要 Windows x64、PowerShell 7、.NET 10 SDK（GUI / 流水线）及 .NET 9 运行时（worker）。GUI 的 NuGet 版本由 `src/Studio/packages.lock.json` 锁定。
 
-完整生成器还需要用户自行提供的本地 UnifierTSL / OTAPI 和 TEdit 精确依赖；**仅克隆仓库不等于已具备完整生成环境**。本仓库不上传或自动下载 Terraria 引擎二进制，也不接受用不匹配 DLL 凑引用。来源边界见 [依赖说明](docs/DEPENDENCIES.md)。
+完整生成器还需要用户自行提供的[官方 OTAPI.Upcoming 3.3.18](https://www.nuget.org/packages/OTAPI.Upcoming/3.3.18) 和 TEdit 精确依赖；**仅克隆仓库不等于已具备完整生成环境**。NuGet 还原官方包，仓库不分发引擎 DLL，也不接受用不匹配 DLL 凑引用。来源边界见 [依赖说明](docs/DEPENDENCIES.md)。
 
 ```powershell
 git clone https://github.com/CNS-Team/UTSL-MapStudio.git

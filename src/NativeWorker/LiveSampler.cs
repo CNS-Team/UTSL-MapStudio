@@ -2,14 +2,13 @@ using System.Diagnostics;
 using System.Text.Json;
 using Terraria.WorldBuilding;
 using ThreeWorlds.Live;
-using UnifierTSL.Servers;
+using Terraria;
 
 internal sealed record WorkerRequest(string Style = "classic", bool LivePreview = true, int PreviewIntervalMs = 1000, bool ProbeOnly = false, int Evil = 0, bool FloodProbe = false,
-    string[]? NativeSeeds = null, string[]? SeedTraits = null, bool SeedTests = false);
+    string[]? NativeSeeds = null, string[]? SeedTraits = null, bool SeedTests = false, int SeamWidth = 0);
 
 internal sealed class LiveSampler : IDisposable
 {
-    readonly ServerContext world;
     readonly object gate = new();
     readonly Timer timer;
     readonly bool enabled;
@@ -20,9 +19,9 @@ internal sealed class LiveSampler : IDisposable
     double sampleTotal, sampleMax;
     int warnings;
     bool stopped;
-    internal LiveSampler(ServerContext world, WorkerRequest request)
+    internal LiveSampler(WorkerRequest request)
     {
-        this.world = world; enabled = request.LivePreview;
+        enabled = request.LivePreview;
         int interval = Math.Clamp(request.PreviewIntervalMs, 500, 5000);
         timer = new Timer(_ => Capture(), null, 250, interval);
     }
@@ -56,8 +55,7 @@ internal sealed class LiveSampler : IDisposable
         string? warning = null;
         try
         {
-            var m = world.Main;
-            int width = m.maxTilesX, height = m.maxTilesY;
+            int width = Main.maxTilesX, height = Main.maxTilesY;
             // Dimensions are set before the native tile collection is allocated.
             if (enabled && (progress != null || final) && width >= 1 && height >= 1)
             {
@@ -67,8 +65,8 @@ internal sealed class LiveSampler : IDisposable
                 for (int py = 0; py < fh; py++) for (int px = 0; px < fw; px++)
                 {
                     int x = Math.Min(px * scale, width - 1), y = Math.Min(py * scale, height - 1);
-                    var t = m.tile[x, y];
-                    int rgb = y < m.worldSurface || m.worldSurface < 1 ? 0x12243C : y < m.rockLayer ? 0x252029 : 0x15161D;
+                    var t = Main.tile[x, y];
+                    int rgb = y < Main.worldSurface || Main.worldSurface < 1 ? 0x12243C : y < Main.rockLayer ? 0x252029 : 0x15161D;
                     if (t.liquid > 0) rgb = t.lava() ? 0xF26839 : t.honey() ? 0xD9A739 : t.shimmer() ? 0xBA83E5 : 0x3C8BC5;
                     else if (t.active()) rgb = TileRgb(t.type);
                     else if (t.wall > 0) rgb = 0x383039;
@@ -85,7 +83,7 @@ internal sealed class LiveSampler : IDisposable
         double p = progress?.TotalProgress ?? 0, part = progress?.Value ?? 0;
         if (!double.IsFinite(p)) p = 0; if (!double.IsFinite(part)) part = 0;
         var status = new LiveStatus(sequence, DateTimeOffset.Now, phase, pass, progress?.Message ?? "初始化原生世界…",
-            final ? 1 : Math.Clamp(p, 0, 1), final ? 1 : Math.Clamp(part, 0, 1), world.Main.maxTilesX, world.Main.maxTilesY,
+            final ? 1 : Math.Clamp(p, 0, 1), final ? 1 : Math.Clamp(part, 0, 1), Main.maxTilesX, Main.maxTilesY,
             fw, fh, watch.Elapsed.TotalMilliseconds, frames, "actual-native-world-tiles-downsampled", final, warning);
         try
         {

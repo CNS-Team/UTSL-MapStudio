@@ -56,11 +56,18 @@ internal static class NormalWorlds
                 while (pending.TryDequeue(out var p))
                 {
                     if (p.X < 0 || p.Y < 0 || p.X >= w.TilesWide || p.Y >= w.TilesHigh || !Framed(w.Tiles[p.X, p.Y]) || !cells.Add(p)) continue;
+                    // Sloping minecart tracks can touch only at a corner.
+                    if (w.Tiles[p.X, p.Y].Type == 314)
+                        foreach (int dx in new[] { -1, 1 }) foreach (int dy in new[] { -1, 1 }) {
+                            int tx = p.X + dx, ty = p.Y + dy;
+                            if (tx >= 0 && ty >= 0 && tx < w.TilesWide && ty < w.TilesHigh &&
+                                w.Tiles[tx, ty].IsActive && w.Tiles[tx, ty].Type == 314) pending.Enqueue(new(tx, ty));
+                        }
                     if (cells.Count > 144) throw new InvalidDataException("接缝有大型原生框架结构，拒绝拆散/删除。");
                     pending.Enqueue(new(p.X - 1, p.Y)); pending.Enqueue(new(p.X + 1, p.Y)); pending.Enqueue(new(p.X, p.Y - 1)); pending.Enqueue(new(p.X, p.Y + 1));
                 }
                 left = cells.Min(p => p.X); top = cells.Min(p => p.Y); width = cells.Max(p => p.X) - left + 1; height = cells.Max(p => p.Y) - top + 2;
-                if (width > 96 || height > 14 || top + height >= w.TilesHigh) throw new InvalidDataException($"接缝组合结构过大：type={t.Type},x={left},y={top},width={width},height={height}。");
+                if (width > 96 || height > 32 || top + height >= w.TilesHigh) throw new InvalidDataException($"接缝组合结构过大：type={t.Type},x={left},y={top},width={width},height={height}。请换种子或使用连续母图，避免拆散结构。");
                 // Include every framed object inside the copy rectangle/support
                 // row as a complete group, rather than copying an untracked half.
                 for (int xx = left; xx < left + width; xx++) for (int yy = top; yy < top + height; yy++)
@@ -70,7 +77,7 @@ internal static class NormalWorlds
             // A connected native minecart track is wider than furniture, but must
             // still move as one intact row, never split/delete a track segment.
             int maxWidth = cells.Any(p => w.Tiles[p.X, p.Y].Type == 314) ? 96 : 12;
-            if (width > maxWidth || height > 14 || top + height >= w.TilesHigh || left < 0 || left + width > w.TilesWide ||
+            if (width > maxWidth || height > 32 || top + height >= w.TilesHigh || left < 0 || left + width > w.TilesWide ||
                 !(left + width <= 220 || left >= w.TilesWide - 220)) throw new InvalidDataException($"接缝结构不能安全整体保护：type={t.Type},x={left},y={top},width={width},height={height},cells={cells.Count},world={w.Title}。");
             var from = new Rectangle(left, top, width, height);
             for (int xx = from.Left; xx < from.Right; xx++) for (int yy = from.Top; yy < from.Bottom; yy++)
@@ -83,8 +90,8 @@ internal static class NormalWorlds
             for (int d = overlap + 20; d + width < 218 && !moved; d++)
             {
                 int x = east ? w.TilesWide - d - width : d; var to = new Rectangle(x, top, width, height); var avoid = Rectangle.Inflate(to, 1, 1);
-                if (result.Any(m => avoid.IntersectsWith(m.To))) continue;
-                if (w.Chests.Any(c => avoid.IntersectsWith(new(c.X,c.Y,2,2))) || w.Signs.Any(c => avoid.IntersectsWith(new(c.X,c.Y,2,2))) || w.TileEntities.Any(c => avoid.Contains(c.PosX,c.PosY))) continue;
+                if (avoid.IntersectsWith(from) || result.Any(m => avoid.IntersectsWith(m.To))) continue;
+                if (w.Chests.Any(c => avoid.IntersectsWith(new(c.X,c.Y,2,2))) || w.Signs.Any(c => avoid.IntersectsWith(new(c.X,c.Y,2,2))) || w.TileEntities.Any(c => avoid.Contains(c.PosX,c.PosY)) || w.PressurePlates.Any(c => avoid.Contains(c.PosX,c.PosY))) continue;
                 bool safe = true;
                 for (int xx = avoid.Left; xx < avoid.Right && safe; xx++) for (int yy = avoid.Top; yy < avoid.Bottom; yy++)
                 { if (yy < 0 || yy >= w.TilesHigh) { safe = false; break; } var q = w.Tiles[xx,yy]; if (Framed(q) || q.WireRed || q.WireGreen || q.WireBlue || q.WireYellow || q.Actuator) { safe = false; break; } }
@@ -99,7 +106,7 @@ internal static class NormalWorlds
                 foreach (var p in cells) w.Tiles[p.X, p.Y] = new Tile();
                 result.Add(new(t.Type, from, to, digest, chestMoves.ToArray())); moved = true;
             }
-            if (!moved) throw new InvalidDataException("原生框架对象同Y近海找不到保护位置；拒绝删除。");
+            if (!moved) throw new InvalidDataException("原生框架对象在相同高度没有安全落点。请换种子或使用连续母图。");
         }
         return result.ToArray();
     }

@@ -39,8 +39,8 @@ public sealed class Options
         if (string.IsNullOrWhiteSpace(Name) || Name != Name.Trim() || Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || Name is "." or "..")
             throw new ArgumentException("世界名称为空或包含不合法的文件名字符。");
         if (Name.Length > 40) throw new ArgumentException("世界名最多 40 字符。");
-        if (!fixture && (Width, Height) is not ((4200, 1200) or (6400, 1500) or (8400, 2400)))
-            throw new ArgumentException("请使用小/中/大世界标准尺寸：4200×1200、6400×1500、8400×2400。");
+        if (!fixture && (Width, Height) is not ((4200, 1200) or (6400, 1500) or (6400, 1800) or (8400, 2400)))
+            throw new ArgumentException("请使用小/中/大世界标准尺寸：4200×1200、6400×1800、8400×2400。");
         if (EdgeInset < 20 || EdgeInset > 100 || Width <= Overlap * 2)
             throw new ArgumentException("边界缓冲必须在 20..100 格内，且片宽必须大于两倍重叠宽度。");
         if (Difficulty is < 0 or > 3) throw new ArgumentException("难度应为 0普通/1专家/2大师/3旅行。");

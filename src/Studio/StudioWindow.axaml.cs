@@ -23,7 +23,7 @@ public sealed partial class StudioWindow : Window
         InitializeComponent();
         StyleChoice.ItemsSource = StyleCatalog.All.Select(s => s.Name).ToArray(); StyleChoice.SelectedIndex = 0;
         LayoutChoice.ItemsSource = new[] { "连续母图 · 整体切片", "独立标准三世界 · 同海平面" }; LayoutChoice.SelectedIndex = 0;
-        SizeChoice.ItemsSource = new[] { "大世界 8400 × 2400", "中世界 6400 × 1500", "小世界 4200 × 1200" }; SizeChoice.SelectedIndex = 0;
+        SizeChoice.ItemsSource = new[] { "大世界 8400 × 2400", "中世界 6400 × 1800", "小世界 4200 × 1200" }; SizeChoice.SelectedIndex = 0;
         DifficultyChoice.ItemsSource = new[] { "普通", "专家", "大师", "旅行" }; DifficultyChoice.SelectedIndex = 2;
         FoundationChoice.ItemsSource = new[] { "空岛自动补全", "自定义补全", "保持纯原生" }; FoundationChoice.SelectedIndex = 0;
         RefreshChoice.ItemsSource = new[] { "0.5 秒", "1 秒（推荐）", "2 秒", "5 秒" }; RefreshChoice.SelectedIndex = 1;
@@ -53,7 +53,7 @@ public sealed partial class StudioWindow : Window
     }
     StudioOptions Options()
     {
-        var dims = SizeChoice.SelectedIndex == 0 ? (8400, 2400) : SizeChoice.SelectedIndex == 1 ? (6400, 1500) : (4200, 1200);
+        var dims = SizeChoice.SelectedIndex == 0 ? (8400, 2400) : SizeChoice.SelectedIndex == 1 ? (6400, 1800) : (4200, 1200);
         return new() { Name = WorldName.Text?.Trim() ?? "", Seed = Seed.Text?.Trim() ?? "", Width = dims.Item1, Height = dims.Item2, Difficulty = DifficultyChoice.SelectedIndex,
             Style = StyleCatalog.All[StyleChoice.SelectedIndex].Id, WorldLayout = LayoutChoice.SelectedIndex == 1 ? "normal-stitch" : "continuous", Source = source, NativeSeeds = nativeSeeds.ToArray(), SeedTraits = seedTraits.ToArray(),
             LivePreview = LiveCheck.IsChecked == true, PreviewIntervalMs = new[] { 500, 1000, 2000, 5000 }[RefreshChoice.SelectedIndex], Output = OutputPath.Text?.Trim() ?? "",

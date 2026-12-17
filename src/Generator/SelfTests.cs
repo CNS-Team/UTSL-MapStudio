@@ -20,7 +20,7 @@ internal static class SelfTests
         o.Validate(fixture: true);
         Check("geometry_source_width_1040", () => o.SourceWidth == 1040);
         Check("geometry_stride320_overlap80", () => o.Stride == 320 && o.Overlap == 80);
-        foreach (var dims in new[] { (4200, 1200), (6400, 1500), (8400, 2400) })
+        foreach (var dims in new[] { (4200, 1200), (6400, 1800), (8400, 2400) })
         {
             var standard = new Options { Width = dims.Item1, Height = dims.Item2, Output = output };
             Check($"standard_{dims.Item1}_geometry_four_directions", () =>

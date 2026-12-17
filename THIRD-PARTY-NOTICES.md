@@ -3,9 +3,9 @@
 本仓库只分发生成器源码和资源，不分发下述引擎或本地依赖 DLL，不将它们冒称为独立原创引擎。
 
 - **Avalonia / Avalonia.Desktop / Avalonia.Themes.Fluent 12.1.2**，以及其 NuGet 依赖 SkiaSharp / HarfBuzzSharp 等：GUI 依赖，精确版本见 `src/Studio/packages.lock.json`。保留各组件原有许可证和版权。
-- **UnifierTSL / OTAPI / OTAPI.Runtime / OpenNAT**：原生生成工作进程使用的本地依赖；锁定输入来自用户已有的 UnifierTSL 构建。UnifierTSL 上游采用 GPL-3.0。本工具没有改写锁定的 `UnifierTSL.dll`；生成钩子仅存在于离线 worker 进程。
+- **OTAPI.Upcoming / OTAPI.Runtime / OpenNAT** 来自官方 OTAPI.Upcoming 3.3.18。源码见 https://github.com/SignatureBeef/Open-Terraria-API/tree/upcoming 。生成钩子只在离线 Worker 内生效。
 - **TEdit.Terraria / TEdit.Common**：锁定输入来自本地 TEdit 构建，包含此前已有的 `PreserveBorderBrickStyles` 修改。不是保证兼容任意官方版本；完整字节锁见 `dependency-manifest.json`。
-- **ReactiveUI / Splat / System.Reactive / Newtonsoft.Json / ColorMinePortable / PropertyModels** 及其他锁定输入：TEdit / UTSL 的依赖，原有署名和许可证不因本工具署名而转移。
+- **ReactiveUI / Splat / System.Reactive / Newtonsoft.Json / ColorMinePortable / PropertyModels** 及其他锁定输入：TEdit / OTAPI 的依赖，原有署名和许可证不因本工具署名而转移。
 - `assets/seeds/engine-1.4.6.2.json` 是从锁定原生世界实例采集的功能清单及本地化描述，不代表对游戏资源重新授权。
 - 应用图标由用户提供的原图缩制；原图及衍生资源摘要见 `assets/branding/source-manifest.json`。保留潜在第三方形象 / 商标权利，不作额外授权承诺。
 

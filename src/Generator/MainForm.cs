@@ -28,7 +28,7 @@ internal sealed partial class MainForm : Form
         Font = new Font("Microsoft YaHei UI", 9); ForeColor = MacTheme.Ink; BackColor = MacTheme.Background; FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen; MinimumSize = new Size(1180, 760); var area = Screen.PrimaryScreen!.WorkingArea;
         Size = new Size(Math.Min(1480, area.Width - 40), Math.Min(980, area.Height - 40)); MaximizedBounds = area; DoubleBuffered = true;
-        size.Items.AddRange(["大 · 8400 × 2400", "中 · 6400 × 1500", "小 · 4200 × 1200"]); size.SelectedIndex = 0;
+        size.Items.AddRange(["大 · 8400 × 2400", "中 · 6400 × 1800", "小 · 4200 × 1200"]); size.SelectedIndex = 0;
         difficulty.Items.AddRange(["普通", "专家", "大师", "旅行"]); difficulty.SelectedIndex = 2;
         foreach (var s in StyleCatalog.All) style.Items.Add(s.Name); style.SelectedIndex = 0;
         layout.Items.AddRange(["连续母图 · 整体切片", "独立标准三世界 · 同海平面"]); layout.SelectedIndex = 0;
@@ -112,7 +112,7 @@ internal sealed partial class MainForm : Form
     }
     Options GetOptions()
     {
-        var dims = size.SelectedIndex == 0 ? (8400, 2400) : size.SelectedIndex == 1 ? (6400, 1500) : (4200, 1200);
+        var dims = size.SelectedIndex == 0 ? (8400, 2400) : size.SelectedIndex == 1 ? (6400, 1800) : (4200, 1200);
         return new Options { Name = name.Text.Trim(), Seed = seed.Text.Trim(), Width = dims.Item1, Height = dims.Item2, WorldLayout = layout.SelectedIndex == 1 ? "normal-stitch" : "continuous", Difficulty = difficulty.SelectedIndex, Style = StyleCatalog.All[Math.Max(0, style.SelectedIndex)].Id, LivePreview = live.Checked, Foundations = new FoundationOptions { Mode = new[] { "skyblock-auto", "enabled", "disabled" }[foundationMode.SelectedIndex], Features = foundationChecks.Where(p => p.Value.Checked).Select(p => p.Key).ToArray() }, PreviewIntervalMs = new[] { 500, 1000, 2000, 5000 }[refresh.SelectedIndex], Source = string.IsNullOrWhiteSpace(source.Text) ? null : source.Text.Trim(), Output = output.Text.Trim() };
     }
     void ApplyOptions(Options o)

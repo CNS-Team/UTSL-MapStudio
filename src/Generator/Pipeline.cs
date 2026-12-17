@@ -61,7 +61,7 @@ internal sealed partial class Pipeline(Action<string> log)
             {
                 w.Tiles = null!; WorldIO.Collect();
                 Stage?.Invoke("生成原生基础环境素材（不改接缝）", .73);
-                int donorWidth = o.Height == 2400 ? 8400 : o.Height == 1500 ? 6400 : 4200;
+                int donorWidth = o.Height == 2400 ? 8400 : o.Height is 1500 or 1800 ? 6400 : 4200;
                 string donorSeed = (BitConverter.ToUInt32(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(o.Seed + "|foundations")), 0) & 0x7fffffff).ToString();
                 var donors = new List<string>();
                 foreach (int evil in missing.Contains("crimson") && missing.Any(id => id != "crimson") ? new[] { 1, 2 } : new[] { missing.Contains("crimson") ? 2 : 1 })
@@ -116,12 +116,12 @@ internal sealed partial class Pipeline(Action<string> log)
             foreach (var result in results)
             {
                 Stage?.Invoke("原生离线读图：" + result.Spec.Name, 0.90 + Array.IndexOf(specs, result.Spec) * 0.02);
-                ct.ThrowIfCancellationRequested(); log("UTSL 实际原生读取验证（网络启动前退出）：" + result.Spec.Name);
+                ct.ThrowIfCancellationRequested(); log("官方 OTAPI 离线读图验证：" + result.Spec.Name);
                 await RunWorker(Path.Combine(output, "native-load-" + result.Spec.Role), o.Width, o.Height, o.Seed, o.Difficulty, result.File.Path, ct);
                 using var native = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "native-load-" + result.Spec.Role, "native-result.json")));
                 if (native.RootElement.GetProperty("worldId").GetInt32() != result.WorldId ||
                     native.RootElement.GetProperty("spawnX").GetInt32() != result.SpawnX || native.RootElement.GetProperty("spawnY").GetInt32() != result.SpawnY)
-                    throw new InvalidDataException("UTSL原生读取后的世界身份或出生点与落盘记录不一致。");
+                    throw new InvalidDataException("官方 OTAPI 读取后的世界身份或出生点与落盘记录不一致。");
             }
             ct.ThrowIfCancellationRequested(); log("生成三联预览与接缝局部图……");
             Stage?.Invoke("生成最终预览与完整校验", 0.97);
@@ -153,7 +153,7 @@ internal sealed partial class Pipeline(Action<string> log)
         string request = work + ".request.json";
         Directory.CreateDirectory(Path.GetDirectoryName(work)!);
         Files.Write(request, new { Style = options?.Style ?? "classic", LivePreview = options?.LivePreview ?? false,
-            PreviewIntervalMs = options?.PreviewIntervalMs ?? 1000, Evil = evil, NativeSeeds = options?.NativeSeeds ?? [], SeedTraits = options?.SeedTraits ?? [] });
+            PreviewIntervalMs = options?.PreviewIntervalMs ?? 1000, Evil = evil, SeamWidth = load == null && options?.WorldLayout == "normal-stitch" ? options.Overlap : 0, NativeSeeds = options?.NativeSeeds ?? [], SeedTraits = options?.SeedTraits ?? [] });
         if (load == null) PreviewSource?.Invoke(work, width > 8400);
         var psi = new ProcessStartInfo(Path.Combine(Program.ToolRoot, "worker", "UTSL.WorldGen.Worker.exe"))
         { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, RedirectStandardOutput = true, RedirectStandardError = true,

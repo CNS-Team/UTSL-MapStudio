@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "engineVersion": "1.4.6.2",
-  "engineSha256": "9D146933C25E1CE9B9578F3E403D6E7998606AFEF1B2B9B6199194DA04F615E7",
-  "capturedAt": "2026-12-17T22:47:57.6949799+08:00",
-  "source": "actual bundled OTAPI / world instance, not web guesses",
+  "engineSha256": "D878CE0A0808E623D8786E454326C19E44563D8990BC818ADB0E60D92C932E92",
+  "capturedAt": "2026-12-17T23:43:46.5223991+08:00",
+  "source": "Official OTAPI.Upcoming 3.3.18, isolated offline process",
   "networkStarted": false,
   "pluginsLoaded": false,
   "nativeSeeds": [

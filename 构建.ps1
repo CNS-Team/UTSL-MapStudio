@@ -4,7 +4,7 @@ $root = $PSScriptRoot
 Push-Location $root
 try {
     & "$root/scripts/Test-Dependencies.ps1" | Select-Object Passed,Failed | Format-Table
-    & dotnet build "$root/src/NativeWorker/NativeWorker.csproj" -c Release -o "$root/worker" --nologo
+    & dotnet build "$root/src/NativeWorker/NativeWorker.csproj" -c Release -o "$root/worker" --nologo -p:RestoreLockedMode=true
     if ($LASTEXITCODE -ne 0) { throw "NativeWorker build failed: $LASTEXITCODE" }
     & dotnet build "$root/src/Generator/Generator.csproj" -c Release -o "$root/app" --nologo
     if ($LASTEXITCODE -ne 0) { throw "Generator build failed: $LASTEXITCODE" }

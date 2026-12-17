@@ -4,16 +4,15 @@
 
 `engine/` 与 `lib/TEdit/` 不纳入 Git。输入必须由用户合法取得，并与 `dependency-manifest.json` 的每项相对路径、长度、SHA256 完全一致。
 
-Terraria 1.4.6.2 使用 [Pigeon-X/UnifierTSL](https://github.com/Pigeon-X/UnifierTSL/commit/0805e0a25480eed2e07b83630e1b7cc41fc9ebfd) 的 Release / net9.0 构建输出，包含 OpenNAT.dll；TEdit 输入来自本地切图工具依赖构建，其中含已有的 `PreserveBorderBrickStyles` 修改。这里锁定的是**实际输入字节**，不是声称任何同版本上游构建都可重现它，也不冒称已具有这些依赖的完整源码到二进制证明。不能重现时应报告依赖缺失或不匹配，而不是修改清单以接受任意 DLL。
+Terraria 1.4.6.2 使用 [官方 OTAPI.Upcoming 3.3.18](https://www.nuget.org/packages/OTAPI.Upcoming/3.3.18) 的 lib/net9.0 目录。执行 dotnet restore src/NativeWorker 后，在 NuGet 全局缓存的 otapi.upcoming/3.3.18/lib/net9.0 下取得三个输入文件。工坊不使用多世界服务端的 OTAPI.USP。TEdit 输入来自本地切图工具依赖构建，其中含已有的 `PreserveBorderBrickStyles` 修改。这里锁定的是**实际输入字节**，不是声称任何同版本上游构建都可重现它，也不冒称已具有这些依赖的完整源码到二进制证明。不能重现时应报告依赖缺失或不匹配，而不是修改清单以接受任意 DLL。
 
 关键输入：
 
 | 路径 | bytes | SHA256 |
 | --- | ---: | --- |
 | engine/OpenNAT.dll | 64512 | CDE962C2CE8E04FCDB3B7B06A152D1B49444B04BC8C4F42E75E1F446BD89B744 |
-| engine/OTAPI.dll | 30180864 | 9D146933C25E1CE9B9578F3E403D6E7998606AFEF1B2B9B6199194DA04F615E7 |
-| engine/OTAPI.Runtime.dll | 30556672 | 6C8747EE0347FE3313249004DAC048D0089E0E029A76727585DC0ECB32862D72 |
-| engine/UnifierTSL.dll | 1462272 | DB35B6FD6DF60352A28BCBB345B3CA49B50263F8525B56497E3FA0F2D7EF4EBB |
+| engine/OTAPI.dll | 28762112 | D878CE0A0808E623D8786E454326C19E44563D8990BC818ADB0E60D92C932E92 |
+| engine/OTAPI.Runtime.dll | 28849664 | E6FFBD75466C506D753766D76147DA2A46CBE046FE41401E6296F4DDD9325FA8 |
 | lib/TEdit/TEdit.Terraria.dll | 8019968 | CD469BED498A6260E8617846653CBF298FA38B03DD2F788BE7E30BCBB039AA4D |
 
 ## 导入与校验
@@ -26,7 +25,7 @@ Terraria 1.4.6.2 使用 [Pigeon-X/UnifierTSL](https://github.com/Pigeon-X/Unifie
 
 导入器先验证全部输入和已存在的目标，再复制缺少的目标。遇到不匹配即拒绝；不会静默覆盖、不删除文件、不联网、不修改桌面或生产。
 
-这份锁只包含本工具使用的 52 个依赖文件，不是可直接启动生产 UTSL 的完整服务端包。NuGet GUI 依赖另由 `src/Studio/packages.lock.json` 和 NuGet 自身的内容摘要约束。
+这份锁只包含本工具使用的 18 个依赖文件，不是可直接启动生产 UTSL 的完整服务端包。NuGet Worker 和 GUI 依赖另由 `src/Studio/packages.lock.json` 和 NuGet 自身的内容摘要约束。
 
 ## 构建与运行区别
 
