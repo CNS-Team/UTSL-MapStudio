@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "engineSource": "User-supplied local UnifierTSL build output; see docs/DEPENDENCIES.md",
+  "engineSource": "Pigeon-X/UnifierTSL 0805e0a25480eed2e07b83630e1b7cc41fc9ebfd, Release net9.0, Terraria 1.4.6.2. See docs/DEPENDENCIES.md.",
   "teditSource": "User-supplied local TEdit build with PreserveBorderBrickStyles; see docs/DEPENDENCIES.md",
   "engine": [
     {
@@ -124,14 +124,19 @@
       "sha256": "1D5169F42A93615244292CDDA06C554BE7CBB8C1033DEE15A584A3F4ECEA19D4"
     },
     {
+      "path": "engine/OpenNAT.dll",
+      "bytes": 64512,
+      "sha256": "CDE962C2CE8E04FCDB3B7B06A152D1B49444B04BC8C4F42E75E1F446BD89B744"
+    },
+    {
       "path": "engine/OTAPI.dll",
-      "bytes": 30047744,
-      "sha256": "60C43A2AACC46844A32EF63672DFFA8BF827A754E69A0C87BA1188793B00777F"
+      "bytes": 30180864,
+      "sha256": "9D146933C25E1CE9B9578F3E403D6E7998606AFEF1B2B9B6199194DA04F615E7"
     },
     {
       "path": "engine/OTAPI.Runtime.dll",
-      "bytes": 30151168,
-      "sha256": "00AC2C82930A8F4DEAC64158F90460C08F6D03C963B300EBDF1155ABD7D4B588"
+      "bytes": 30556672,
+      "sha256": "6C8747EE0347FE3313249004DAC048D0089E0E029A76727585DC0ECB32862D72"
     },
     {
       "path": "engine/SQLitePCLRaw.batteries_v2.dll",
@@ -175,13 +180,13 @@
     },
     {
       "path": "engine/UnifierTSL.ConsoleClient.dll",
-      "bytes": 448000,
-      "sha256": "A43972EB27629E7B863EE7FE27AB5C0B907F06EFA37AE13891F4C2573DDCB817"
+      "bytes": 446976,
+      "sha256": "07D521327B3278E76D2CA2EDCB8FB57360A4CBF081E75A3D5A4977494B56DEE9"
     },
     {
       "path": "engine/UnifierTSL.dll",
-      "bytes": 1504768,
-      "sha256": "CE949F2100110A3F134519CCB445B23F832A2509F354E7B7B71794F6668A999D"
+      "bytes": 1462272,
+      "sha256": "DB35B6FD6DF60352A28BCBB345B3CA49B50263F8525B56497E3FA0F2D7EF4EBB"
     }
   ],
   "tedit": [

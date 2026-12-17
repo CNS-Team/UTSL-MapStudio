@@ -16,7 +16,7 @@ internal static class FoundationTests
             catch (Exception e) { failed++; checks.Add(new { name, pass = false, error = e.ToString() }); }
         }
         bool Reject(Action a) { try { a(); return false; } catch { return true; } }
-        World Empty(int width = 3440) => new(600, width, "基础环境夹具", 73) { Version = 326, GameMode = 2,
+        World Empty(int width = 3440) => new(600, width, "基础环境夹具", 73) { Version = 329, GameMode = 2,
             Tiles = new Tile[width, 600], GroundLevel = 200, RockLevel = 350, SpawnX = width / 2, SpawnY = 159,
             RightWorld = width * 16, BottomWorld = 600 * 16, SkyblockWorld = true };
         var w = Empty(); var policies = new FoundationOptions();

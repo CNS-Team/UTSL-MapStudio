@@ -10,7 +10,7 @@ internal static class SeedRecipeTests
         void Check(string name, Action body) { try { body(); checks.Add(new { name, pass = true }); passed++; } catch (Exception ex) { checks.Add(new { name, pass = false, error = ex.ToString() }); failed++; } }
         void Assert(bool b) { if (!b) throw new Exception("Assertion failed"); }
         bool Reject(Action body) { try { body(); return false; } catch (ArgumentException) { return true; } }
-        Check("catalog_real_engine9_and37", () => Assert(SeedCatalog.Current.NativeSeeds.Length == 9 && SeedCatalog.Current.Traits.Length == 37));
+        Check("catalog_real_engine9_and38", () => Assert(SeedCatalog.Current.NativeSeeds.Length == 9 && SeedCatalog.Current.Traits.Length == 38));
         Check("catalog_matches_actual_bundled_engine", () => Assert(Files.Inspect(Path.Combine(Program.ToolRoot, "engine", "OTAPI.dll")).Sha256 == SeedCatalog.Current.EngineSha256));
         foreach (var s in SeedCatalog.Current.NativeSeeds) Check("native_name_" + s.Id, () => new Options { NativeSeeds = [s.Id], Output = output }.Validate());
         foreach (var s in SeedCatalog.Current.Traits) Check("trait_name_" + s.Id, () => new Options { SeedTraits = [s.Id], Output = output }.Validate());
@@ -22,7 +22,7 @@ internal static class SeedRecipeTests
         });
         Check("unknown_native_rejected", () => Assert(Reject(() => new Options { NativeSeeds = ["fake"], Output = output }.Validate())));
         Check("unknown_trait_rejected", () => Assert(Reject(() => new Options { SeedTraits = ["fake"], Output = output }.Validate())));
-        foreach (string[] pair in new[] { new[] { "moreLightning", "noLightning" }, new[] { "noInfection", "worldIsInfected" } })
+        foreach (string[] pair in new[] { new[] { "moreLightning", "noLightning" }, new[] { "noInfection", "worldIsInfected" }, new[] { "manySpiderCaves", "noSpiderCaves" } })
             Check("conflict_" + pair[0], () => Assert(Reject(() => new Options { SeedTraits = pair, Output = output }.Validate())));
         Check("style_moretraps_vs_actual_notraps_rejected", () => Assert(Reject(() => new Options { Style = "notraps", SeedTraits = ["actuallyNoTraps"], Output = output }.Validate())));
         Check("native_moretraps_vs_actual_notraps_rejected", () => Assert(Reject(() => new Options { NativeSeeds = ["notraps"], SeedTraits = ["actuallyNoTraps"], Output = output }.Validate())));

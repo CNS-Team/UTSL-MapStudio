@@ -15,19 +15,31 @@ internal static class WorldIO
         ReactiveUI.Builder.RxAppBuilder.CreateReactiveUIBuilder().BuildApp();
         TerrariaDataStore.Initialize(); WorldConfiguration.Initialize(); initialized = true;
     }
+    public static int ReadVersion(string path)
+    {
+        using var reader = new BinaryReader(File.OpenRead(path));
+        int version = reader.ReadInt32();
+        if (version <= 0 || version > Live.SeedCatalog.WorldVersion)
+            throw new InvalidDataException($"不支持世界版本 {version}，当前最高支持 {Live.SeedCatalog.WorldVersion}。");
+        return version;
+    }
     public static World Load(string path)
     {
         Initialize();
+        int version = ReadVersion(path);
         var (world, error) = World.LoadWorld(path, false, null);
         if (error != null || world?.Tiles == null) throw new InvalidDataException("地图读取失败：" + path, error);
+        if (world.Version != version) throw new InvalidDataException("读图时世界版本发生变化。");
         if (world.IsTModLoader) throw new InvalidDataException("本工具仅接受原版/UTSL .wld，不接受有 .twld 伴随数据的模组地图。");
         return world;
     }
     public static void Save(World world, string path)
     {
+        var version = world.Version;
         world.PreserveBorderBrickStyles = true;
         World.Save(world, path, resetTime: false, versionOverride: 0, incrementRevision: false, preserveAll: true);
         if (!File.Exists(path) || new FileInfo(path).Length == 0) throw new IOException("地图未成功写入：" + path);
+        if (ReadVersion(path) != version) throw new InvalidDataException("写入时世界版本发生变化：" + path);
     }
     static bool Solid(Tile tile) => tile.IsActive && !tile.InActive &&
         TerrariaDataStore.Instance.TileById.TryGetValue(tile.Type, out var p) && p.IsSolid && !p.IsPlatform;

@@ -50,15 +50,17 @@ internal sealed partial class Pipeline
                 Stage?.Invoke("UTSL原生离线读图：" + result.Spec.Name, .88 + .02 * results.IndexOf(result));
                 await RunWorker(Path.Combine(output, "native-load-" + result.Spec.Role), o.Width, o.Height, o.Seed, o.Difficulty, result.File.Path, ct);
                 using var native = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "native-load-" + result.Spec.Role, "native-result.json")));
-                if (native.RootElement.GetProperty("spawnX").GetInt32() != result.SpawnX || native.RootElement.GetProperty("spawnY").GetInt32() != result.SpawnY)
-                    throw new InvalidDataException("原生读取出生点不一致。");
+                if (native.RootElement.GetProperty("worldId").GetInt32() != result.WorldId ||
+                    native.RootElement.GetProperty("spawnX").GetInt32() != result.SpawnX || native.RootElement.GetProperty("spawnY").GetInt32() != result.SpawnY)
+                    throw new InvalidDataException("原生读取世界身份或出生点不一致。");
             }
             ct.ThrowIfCancellationRequested(); Stage?.Invoke("渲染长图与最终验收", .97); Preview.Render(output, results.ToArray(), o);
             for (int i = 0; i < 3; i++) if (Files.Inspect(inputs[i]).Sha256 != inputArtifacts[i].Sha256) throw new IOException("原生标准地图输入被意外修改。");
             var record = new GenerationRecord(o, inputArtifacts[1], 0, results.ToArray(), seams, "LOCAL_STANDARD_WORLDS_SEA_AND_NATIVE_LOAD_VERIFIED_NOT_DEPLOYED", "UNVERIFIED", DateTimeOffset.Now);
             Files.Write(Path.Combine(output, "generation-result.json"), record); VerifyExisting(output, log);
             Files.Write(Path.Combine(output, "artifact-manifest.json"), Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).Where(p => !p.EndsWith("INCOMPLETE.txt")).Order().Select(p => new { path = Path.GetRelativePath(output, p), file = Files.Inspect(p) }).ToArray());
-            File.Delete(Path.Combine(output, "INCOMPLETE.txt")); Files.Write(Path.Combine(output, "COMPLETE.json"), new { record.Status, record.PlayerE2E, result = Files.Inspect(Path.Combine(output, "generation-result.json")), productionTouched = false });
+            File.Delete(Path.Combine(output, "INCOMPLETE.txt")); Files.Write(Path.Combine(output, "COMPLETE.json"), new { record.Status, record.PlayerE2E, engineVersion = Live.SeedCatalog.Current.EngineVersion,
+                worldVersion = WorldIO.ReadVersion(results[0].File.Path), result = Files.Inspect(Path.Combine(output, "generation-result.json")), productionTouched = false });
             log("完成：三张独立原生标准地图、同海平面接缝与长图；未部署，真人换乘未验证。"); Stage?.Invoke("本地生成完成（未部署）", 1);
         }
         catch (Exception ex) { if (owns) Files.Write(Path.Combine(output, "FAILED.json"), new { status = "FAILED_NOT_FOR_DEPLOYMENT", error = ex.ToString(), at = DateTimeOffset.Now }); throw; }

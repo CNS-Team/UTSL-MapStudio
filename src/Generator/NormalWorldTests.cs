@@ -20,7 +20,7 @@ internal static class NormalWorldTests
         const int width = 800, height = 600; var options = new Options { Width = width, Height = height, Output = output, WorldLayout = "normal-stitch" }; var inputs = new List<string>();
         for (int i = 0; i < 3; i++)
         {
-            var w = new World(height, width, "fixture-" + i, 73) { Version = 326, GameMode = 2, Tiles = new Tile[width, height], RightWorld = width * 16, BottomWorld = height * 16, GroundLevel = 160 + i * 10, RockLevel = 310 + i * 10, SpawnX = width / 2, SpawnY = 179 };
+            var w = new World(height, width, "fixture-" + i, 73) { Version = 329, GameMode = 2, Tiles = new Tile[width, height], RightWorld = width * 16, BottomWorld = height * 16, GroundLevel = 160 + i * 10, RockLevel = 310 + i * 10, SpawnX = width / 2, SpawnY = 179 };
             for (int x = 0; x < width; x++) for (int y = 0; y < height; y++)
             {
                 bool coast = x < 220 || x >= width - 220; int floor = coast ? 230 + i * 4 : 180;

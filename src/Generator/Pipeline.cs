@@ -119,8 +119,9 @@ internal sealed partial class Pipeline(Action<string> log)
                 ct.ThrowIfCancellationRequested(); log("UTSL 实际原生读取验证（网络启动前退出）：" + result.Spec.Name);
                 await RunWorker(Path.Combine(output, "native-load-" + result.Spec.Role), o.Width, o.Height, o.Seed, o.Difficulty, result.File.Path, ct);
                 using var native = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "native-load-" + result.Spec.Role, "native-result.json")));
-                if (native.RootElement.GetProperty("spawnX").GetInt32() != result.SpawnX || native.RootElement.GetProperty("spawnY").GetInt32() != result.SpawnY)
-                    throw new InvalidDataException("UTSL原生读取后的出生点与落盘记录不一致。");
+                if (native.RootElement.GetProperty("worldId").GetInt32() != result.WorldId ||
+                    native.RootElement.GetProperty("spawnX").GetInt32() != result.SpawnX || native.RootElement.GetProperty("spawnY").GetInt32() != result.SpawnY)
+                    throw new InvalidDataException("UTSL原生读取后的世界身份或出生点与落盘记录不一致。");
             }
             ct.ThrowIfCancellationRequested(); log("生成三联预览与接缝局部图……");
             Stage?.Invoke("生成最终预览与完整校验", 0.97);
@@ -135,7 +136,8 @@ internal sealed partial class Pipeline(Action<string> log)
                 { path = Path.GetRelativePath(output, p), file = Files.Inspect(p) }).ToArray();
             Files.Write(Path.Combine(output, "artifact-manifest.json"), artifacts);
             File.Delete(Path.Combine(output, "INCOMPLETE.txt"));
-            Files.Write(Path.Combine(output, "COMPLETE.json"), new { record.Status, record.PlayerE2E, result = Files.Inspect(Path.Combine(output, "generation-result.json")), productionTouched = false });
+            Files.Write(Path.Combine(output, "COMPLETE.json"), new { record.Status, record.PlayerE2E, engineVersion = Live.SeedCatalog.Current.EngineVersion,
+                worldVersion = WorldIO.ReadVersion(results[0].File.Path), result = Files.Inspect(Path.Combine(output, "generation-result.json")), productionTouched = false });
             log("完成：" + output + "（本地生成/静态接缝/原生读图通过；未上装，真人切换和渲染未验证）");
             Stage?.Invoke("本地生成与验证完成（未部署）", 1);
         }
@@ -202,6 +204,9 @@ internal sealed partial class Pipeline(Action<string> log)
         var r = result.RootElement;
         if (!r.GetProperty("completed").GetBoolean() || r.GetProperty("width").GetInt32() != width ||
             r.GetProperty("height").GetInt32() != height || r.GetProperty("difficulty").GetInt32() != difficulty ||
+            r.GetProperty("loading").GetBoolean() != (load != null) ||
+            r.GetProperty("engineVersion").GetString() != Live.SeedCatalog.Current.EngineVersion ||
+            r.GetProperty("worldVersion").GetInt32() != Live.SeedCatalog.WorldVersion ||
             r.GetProperty("networkStarted").GetBoolean() || r.GetProperty("pluginsLoaded").GetBoolean())
             throw new InvalidDataException("原生尺寸/难度/离线边界验证不一致。");
     }

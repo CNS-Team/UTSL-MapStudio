@@ -14,7 +14,7 @@ internal sealed class LiveSampler : IDisposable
     readonly Timer timer;
     readonly bool enabled;
     readonly Stopwatch elapsed = Stopwatch.StartNew();
-    GenerationProgress? progress;
+    volatile GenerationProgress? progress;
     string pass = "初始化", phase = "bootstrap";
     long sequence, frames;
     double sampleTotal, sampleMax;
@@ -58,7 +58,8 @@ internal sealed class LiveSampler : IDisposable
         {
             var m = world.Main;
             int width = m.maxTilesX, height = m.maxTilesY;
-            if (enabled && width >= 1 && height >= 1)
+            // Dimensions are set before the native tile collection is allocated.
+            if (enabled && (progress != null || final) && width >= 1 && height >= 1)
             {
                 int scale = Math.Max(1, Math.Max((width + 1599) / 1600, (height + 799) / 800));
                 fw = (width + scale - 1) / scale; fh = (height + scale - 1) / scale;

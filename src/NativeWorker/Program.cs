@@ -20,6 +20,11 @@ internal static class Program
             Console.OutputEncoding = Encoding.UTF8;
             if (args.Length < 6) throw new ArgumentException("worker <engine> <new-workdir> <width> <height> <seed> <difficulty> [load-only.wld] [--request=path]");
             engine = Path.GetFullPath(args[0]);
+            using (var dll = File.OpenRead(Path.Combine(engine, "OTAPI.dll")))
+            {
+                if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dll)) != SeedCatalog.Current.EngineSha256)
+                    throw new InvalidDataException($"OTAPI.dll 与地图工坊 {SeedCatalog.Current.EngineVersion} 的依赖清单不一致，请重新导入配套依赖。");
+            }
             string work = Path.GetFullPath(args[1]);
             string? requestFile = args.Skip(6).FirstOrDefault(a => a.StartsWith("--request="))?[10..];
             if (requestFile != null) request = JsonSerializer.Deserialize<WorkerRequest>(File.ReadAllText(requestFile)) ?? throw new InvalidDataException("worker request missing");
@@ -27,9 +32,11 @@ internal static class Program
             if (Directory.Exists(work) && Directory.EnumerateFileSystemEntries(work).Any())
                 throw new IOException("生成工作目录必须为空。");
             Directory.CreateDirectory(work);
+            string? loadFile = args.Skip(6).FirstOrDefault(a => !a.StartsWith("--"));
+            if (loadFile != null) loadFile = Path.GetFullPath(loadFile);
             Directory.SetCurrentDirectory(work);
             Environment.SetEnvironmentVariable("UTSL_WORLD_PATH", Path.Combine(work, "Worlds"));
-            Environment.SetEnvironmentVariable("UTSL_SAVE_PATH", Path.Combine(work, "Saves"));
+            Environment.SetEnvironmentVariable("UTSL_SAVE_PATH", work);
             Environment.SetEnvironmentVariable("UTSL_CONSOLE_MODE", "headless");
             Environment.SetEnvironmentVariable("UTSL_CUSTOM_HEIGHT", args[3]);
             AssemblyLoadContext.Default.Resolving += (_, name) =>
@@ -39,11 +46,10 @@ internal static class Program
             };
             Directory.CreateDirectory(Path.Combine(work, "config"));
             Directory.CreateDirectory(Path.Combine(work, "plugins"));
-            string? loadFile = args.Skip(6).FirstOrDefault(a => !a.StartsWith("--"));
             if (loadFile != null)
             {
                 Directory.CreateDirectory(Path.Combine(work, "Worlds"));
-                File.Copy(Path.GetFullPath(loadFile), Path.Combine(work, "Worlds", "SeamSource.wld"));
+                File.Copy(loadFile, Path.Combine(work, "Worlds", "SeamSource.wld"));
             }
             File.WriteAllText(Path.Combine(work, "config", "config.json"),
                 """{"logging":{"mode":"txt"},"launcher":{"listenPort":29991,"joinServer":"none","colorfulConsoleStatus":false,"autoStartServers":[]}}""");
@@ -62,6 +68,7 @@ internal static class Program
         if (width < 4200 || width > 25200 || height < 1200 || height > 2400 || height % 150 != 0)
             throw new ArgumentException("不支持的世界尺寸。");
         if (difficulty is < 0 or > 3) throw new ArgumentException("难度必须为 0..3。");
+        bool loading = File.Exists(Path.GetFullPath("Worlds/SeamSource.wld"));
         var api = typeof(UnifierTSL.UnifierApi);
         static void Call(Type api, string name, params object[] parameters) =>
             (api.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic) ?? throw new MissingMethodException(name))
@@ -82,6 +89,7 @@ internal static class Program
         UnifierTSL.Initializer.Initialize();
         Call(api, "InitializeCore");
         Stage("core-initialized-offline-no-coordinator-launch");
+        On.Terraria.WorldBuilding.WorldGenerator.HashWorld += (_, generator) => NativeWorldHash.Compute(generator);
         // Process-local, order-equivalent explicit DFS. The native recursive cave
         // counter overflowed the thread-pool stack in Buried Chests on an actual
         // ultra-wide mother world. No shared/core assembly is modified.
@@ -89,6 +97,7 @@ internal static class Program
             NativeFloodCount.Count(ctx, x, y, jungle, lavaOk);
         On.Terraria.WorldGenSystemContext.GenerateWorld += (orig, ctx, p, controller) =>
         {
+            if (loading) throw new InvalidDataException("原生读图失败，禁止重新生成替代地图。");
             ApplySeedOptions((UnifierTSL.Servers.ServerContext)ctx.root, seed, request.Style, width, height, difficulty);
             return orig(ctx, p, controller);
         };
@@ -135,15 +144,21 @@ internal static class Program
             server.WorldFile.SaveWorld(resetTime: false, useTemps: false);
             sampler?.Finish();
             string file = server.Main.worldPathName;
+            if (!Path.GetFullPath(file).Equals(Path.GetFullPath("Worlds/SeamSource.wld"), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("原生地图未写入指定工作目录。");
+            using var header = new BinaryReader(File.OpenRead(file));
+            int worldVersion = header.ReadInt32();
+            if (worldVersion != SeedCatalog.WorldVersion) throw new InvalidDataException($"原生世界版本异常 {worldVersion}。");
             File.WriteAllText("native-result.json", JsonSerializer.Serialize(new
             {
-                completed = true, path = file, width = server.Main.maxTilesX, height = server.Main.maxTilesY,
+                completed = true, path = file, loading, engineVersion = SeedCatalog.Current.EngineVersion, worldVersion,
+                worldId = server.Main.worldID, width = server.Main.maxTilesX, height = server.Main.maxTilesY,
                 difficulty = server.Main.GameMode, seed = server.Main.ActiveWorldFileData.SeedText,
                 spawnX = server.Main.spawnTileX, spawnY = server.Main.spawnTileY,
                 style = request.Style, inputSeed = seed, server.Main.skyblockWorld, server.Main.zenithWorld,
                 server.Main.remixWorld, server.Main.drunkWorld, server.Main.notTheBeesWorld,
                 networkStarted = false, pluginsLoaded = false, pid = Environment.ProcessId,
-                generatorPolicy = "native-generation; height-bounded-desert; order-equivalent-iterative-nextCount; offline-process-only",
+                generatorPolicy = "native-generation; typed-tile-world-hash; height-bounded-desert; order-equivalent-iterative-nextCount; offline-process-only",
                 at = DateTimeOffset.Now
             }, new JsonSerializerOptions { WriteIndented = true }));
             Console.WriteLine("NATIVE_WORLD_SAVED " + file);
@@ -162,8 +177,8 @@ internal static class Program
             File.WriteAllText("seed-probe.json", JsonSerializer.Serialize(new {
                 request.Style, seed, world.Main.maxTilesX, world.Main.maxTilesY, world.Main.GameMode,
                 flags = world.WorldFileData.seedOptionsInOrder.Select(v => new { v.ServerConfigName, v.Enabled }),
-                roundLandmasses = world.WorldGen.SecretSeed.roundLandmasses.Enabled,
-                extraLiquid = world.WorldGen.SecretSeed.extraLiquid.Enabled, networkStarted = false
+                roundLandmasses = Terraria.WorldGen.SecretSeed.roundLandmasses.Enabled,
+                extraLiquid = Terraria.WorldGen.SecretSeed.extraLiquid.Enabled, networkStarted = false
             }, new JsonSerializerOptions { WriteIndented = true }));
             return 0;
         }
@@ -183,7 +198,7 @@ internal static class Program
         foreach (var option in world.WorldFileData.seedOptionsInOrder)
             if (option.SpecialSeedNames.Any(s => s == normalized) ||
                 (int.TryParse(plain, out int number) && option.SpecialSeedValues.Contains(number))) option.Enabled = true;
-        if (world.WorldGen.SecretSeed.CheckInputForSecretSeed(plain, out var secret)) world.WorldGen.SecretSeed.Enable(secret, false);
+        if (Terraria.WorldGen.SecretSeed.CheckInputForSecretSeed(plain, out var secret)) world.WorldGen.SecretSeed.Enable(secret, false);
         NativeSeeds.Apply(world, request.NativeSeeds ?? [], request.SeedTraits ?? []);
         switch (style)
         {
@@ -197,8 +212,8 @@ internal static class Program
             case "dontstarve": world.WorldGenerationOptions.Get<WorldSeedOption_DontStarve>().Enabled = true; break;
             case "notraps": world.WorldGenerationOptions.Get<WorldSeedOption_NoTraps>().Enabled = true; break;
             case "archipelago":
-                world.WorldGen.SecretSeed.Enable(world.WorldGen.SecretSeed.roundLandmasses, false);
-                world.WorldGen.SecretSeed.Enable(world.WorldGen.SecretSeed.extraLiquid, false); break;
+                world.WorldGen.SecretSeed.Enable(Terraria.WorldGen.SecretSeed.roundLandmasses, false);
+                world.WorldGen.SecretSeed.Enable(Terraria.WorldGen.SecretSeed.extraLiquid, false); break;
         }
         // A copied seed embeds a STANDARD size/difficulty; UI geometry remains authoritative.
         world.Main.maxTilesX = width; world.Main.maxTilesY = height; world.Main.GameMode = difficulty;
@@ -206,8 +221,8 @@ internal static class Program
         File.WriteAllText("seed-options.json", JsonSerializer.Serialize(new { input = seed, processed = plain, style, copied,
             width, height, difficulty, flags = world.WorldFileData.seedOptionsInOrder.Select(v => new { v.ServerConfigName, v.Enabled }),
             requestedNativeSeeds = request.NativeSeeds ?? [], requestedSeedTraits = request.SeedTraits ?? [],
-            traits = world.WorldGen.SecretSeed.AllSecretSeeds.Select(s => new { id = s.Localization.Split('.').Last(), s.Enabled }),
-            roundLandmasses = world.WorldGen.SecretSeed.roundLandmasses.Enabled, extraLiquid = world.WorldGen.SecretSeed.extraLiquid.Enabled },
+            traits = Terraria.WorldGen.SecretSeed.AllSecretSeeds.Select(s => new { id = s.Localization.Split('.').Last(), s.Enabled }),
+            roundLandmasses = Terraria.WorldGen.SecretSeed.roundLandmasses.Enabled, extraLiquid = Terraria.WorldGen.SecretSeed.extraLiquid.Enabled },
             new JsonSerializerOptions { WriteIndented = true }));
     }
 }

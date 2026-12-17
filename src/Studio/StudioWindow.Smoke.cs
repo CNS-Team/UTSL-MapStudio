@@ -44,7 +44,7 @@ public sealed partial class StudioWindow
         Check("windows_exe_file_description", () => System.Diagnostics.FileVersionInfo.GetVersionInfo(Environment.ProcessPath!).FileDescription == "UTSL地图生成器");
         Check("foundation_collapsed_by_default", () => !FoundationExpander.IsExpanded);
         Check("native_catalog_bound_to_bundled_engine", () => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(Program.RuntimeRoot, "engine", "OTAPI.dll")))) == SeedCatalog.Current.EngineSha256);
-        Check("catalog_9_native_37_traits", () => SeedCatalog.Current.NativeSeeds.Length == 9 && SeedCatalog.Current.Traits.Length == 37);
+        Check("catalog_9_native_38_traits", () => SeedCatalog.Current.NativeSeeds.Length == 9 && SeedCatalog.Current.Traits.Length == 38);
         string chinesePath = Path.Combine(directory, "中文路径-预览管道-泰拉大陆");
         var info = CreateRunnerInfo(); info.ArgumentList.Add("ui-protocol-probe"); info.ArgumentList.Add(chinesePath);
         using (var probe = System.Diagnostics.Process.Start(info)!) {
@@ -58,12 +58,19 @@ public sealed partial class StudioWindow
         await Snapshot(Path.Combine(directory, "01-avalonia-dark-idle.png"));
         FoundationExpander.IsExpanded = true; await Task.Delay(100); Check("foundation_can_expand_without_loss", () => features.Count == 9 && FoundationChoice.ItemCount == 3); await Snapshot(Path.Combine(directory, "06-foundation-expanded.png")); FoundationExpander.IsExpanded = false;
         var about = CreateAboutWindow(); var aboutTask = about.ShowDialog(this); await Task.Delay(150);
+        Check("about_shows_engine_version", () => about.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Terraria " + SeedCatalog.Current.EngineVersion) == true));
         Check("about_only_brief_intro_and_attribution", () => about.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "开发团队：流光工作室") && about.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "版权署名：流光-Pigeon-X"));
         await Snapshot(about, Path.Combine(directory, "07-about-icon-and-attribution.png")); about.Close(); await aboutTask;
         var beforeRecipe = Options();
         var seedWindow = CreateSeedsWindow(); var seedTask = seedWindow.ShowDialog(this); await Task.Delay(150);
         T Find<T>(string name) where T : Control => seedWindow.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
-        Check("actual_seed_ui_has_46_checkboxes", () => seedWindow.GetVisualDescendants().OfType<CheckBox>().Count() == 46);
+        Check("actual_seed_ui_matches_catalog", () =>
+        {
+            var labels = SeedCatalog.Current.NativeSeeds.Select(s => s.Id)
+                .Concat(SeedCatalog.Current.Traits.Select(s => s.Id)).Select(SeedCatalog.Label);
+            var boxes = seedWindow.GetVisualDescendants().OfType<CheckBox>().Select(b => b.Content?.ToString());
+            return boxes.Order(StringComparer.Ordinal).SequenceEqual(labels.Order(StringComparer.Ordinal));
+        });
         Find<ComboBox>("RecipeChoice").SelectedIndex = 3;
         Find<Button>("ApplyRecipe").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check("recipe_changes_actual_ui_checkboxes", () => seedWindow.GetVisualDescendants().OfType<CheckBox>().Count(b => b.IsChecked == true) == 2);

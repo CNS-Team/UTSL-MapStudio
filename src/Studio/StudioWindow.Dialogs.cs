@@ -21,14 +21,14 @@ public sealed partial class StudioWindow
         stack.Children.Add(Label("UTSL地图生成器", 22));
         stack.Children.Add(Label("开发团队：流光工作室", 13));
         stack.Children.Add(Label("版权署名：流光-Pigeon-X", 13));
-        stack.Children.Add(Label("2.0.0", 11, true));
+        stack.Children.Add(Label($"工坊 {typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)}  ·  Terraria {SeedCatalog.Current.EngineVersion}", 11, true));
         stack.Children.Add(Label("第三方组件保留各自版权与许可证。", 10, true));
         var w = Dialog("关于", 440, 390, stack); w.CanResize = false; return w;
     }
     async void AboutClick(object? sender, RoutedEventArgs e) => await CreateAboutWindow().ShowDialog(DialogOwner);
     static readonly (string Title, string Text)[] ParameterDescriptions = [
         ("种子与样式", "输入普通种子、原版特殊种子名或完整复制码。地图样式是快捷选择；种子特性合集允许叠加原生特殊种子与细分特性。勾选项与输入种子会合并，不会代替用户种子。"),
-        ("种子特性合集", "清单直接采集自随附引擎 1.4.5.8：9种特殊种子、37项特性。中文描述来自该引擎本地化。组合预设是工具配方，不是新的官方种子名。原生选项调用已逐项验证；并非所有组合都已生成地图或通过游戏测试。"),
+        ("种子特性合集", $"清单直接采集自随附引擎 {SeedCatalog.Current.EngineVersion}，含 {SeedCatalog.Current.NativeSeeds.Length} 种特殊种子和 {SeedCatalog.Current.Traits.Length} 项特性。中文描述来自该引擎本地化。组合预设是工具配方，不是新的官方种子名。原生选项调用已逐项验证；并非所有组合都已生成地图或通过游戏测试。"),
         ("生成方式", "连续母图：原生生成超宽地图后切为西、中、东，支持特殊种子。独立标准三世界：分别原生生成三张标准地图，再处理同Y海平面和边界；只用于普通地形。"),
         ("尺寸与难度", "小4200×1200、中6400×1500、大8400×2400；难度为普通、专家、大师或旅行。输入种子码携带尺寸时，仍以本面板的尺寸和难度为准。"),
         ("基础环境补全", "默认收起。空岛自动补全只对实际空岛世界生效；自定义补全按勾选项补入原生环境；保持纯原生不添加。地牢/神庙/丛林/猩红/腐化/微光/雪原/沙漠/蘑菇可选。补全会影响无侵蚀等种子意图，想保持特性原貌请选择保持纯原生。"),

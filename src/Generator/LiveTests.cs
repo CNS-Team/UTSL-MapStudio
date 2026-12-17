@@ -55,7 +55,7 @@ internal static class LiveTests
         var options = new Options { Name = "特殊样式夹具", Width = 400, Height = 450, Output = output };
         World Fixture(bool sky) => new(450, options.SourceWidth, "Fixture", 73)
         {
-            Version = 326, GameMode = 2, Tiles = new Tile[options.SourceWidth, 450],
+            Version = 329, GameMode = 2, Tiles = new Tile[options.SourceWidth, 450],
             RightWorld = options.SourceWidth * 16, BottomWorld = 450 * 16,
             GroundLevel = 130, RockLevel = 260, SpawnX = options.SourceWidth / 2, SpawnY = sky ? 99 : 349,
             SkyblockWorld = sky, RemixWorld = !sky, ZenithWorld = !sky

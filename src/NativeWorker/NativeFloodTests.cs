@@ -12,6 +12,28 @@ internal static class NativeFloodTests
             try { if (!test()) throw new Exception("assertion false"); results.Add(new { name, pass = true }); passed++; }
             catch (Exception ex) { results.Add(new { name, pass = false, error = ex.ToString() }); failed++; }
         }
+        Check("world_hash_distinguishes_tile_content_and_position", () =>
+        {
+            w.Main.maxTilesX = 3; w.Main.maxTilesY = 2;
+            w.Main.tile = new TileCollection.DefaultTileCollection(3, 2);
+            var generator = new Terraria.WorldBuilding.WorldGenerator(w, 1, null);
+            uint initial = generator.HashWorld();
+            var tile = w.Main.tile[2, 1];
+            tile.active(true); tile.type = 1; w.Main.tile[2, 1] = tile;
+            uint changed = generator.HashWorld();
+            w.Main.tile[2, 1] = w.Main.tile[0, 0]; w.Main.tile[0, 0] = tile;
+            uint moved = generator.HashWorld();
+            // Reference values from the pinned native 3 x 2 fixture before installing the hook.
+            return initial == 493091542u && changed == 3512990412u && moved == 493633372u && moved == generator.HashWorld();
+        });
+        Check("world_hash_full_size_parallel_scan", () =>
+        {
+            w.Main.maxTilesX = 4200; w.Main.maxTilesY = 1200;
+            w.Main.tile = new TileCollection.DefaultTileCollection(4200, 1200);
+            var generator = new Terraria.WorldBuilding.WorldGenerator(w, 1, null);
+            uint first = generator.HashWorld();
+            return first == generator.HashWorld();
+        });
         var c = w.WorldGen;
         void Reset() { c.numTileCount = c.shroomCount = c.lavaCount = c.iceCount = c.sandCount = c.rockCount = 0; c.CountedTiles.Clear(); }
         string State() => JsonSerializer.Serialize(new { c.numTileCount, c.shroomCount, c.lavaCount, c.iceCount, c.sandCount, c.rockCount,

@@ -32,7 +32,7 @@ internal static class SelfTests
         }
         var w = new World(o.Height, o.SourceWidth, "Fixture", 73)
         {
-            Version = 326, GameMode = 2, Tiles = new Tile[o.SourceWidth, o.Height],
+            Version = 329, GameMode = 2, Tiles = new Tile[o.SourceWidth, o.Height],
             RightWorld = o.SourceWidth * 16, BottomWorld = o.Height * 16, GroundLevel = 150, RockLevel = 270,
             SpawnX = 520, SpawnY = 119, DungeonX = 950,
             TreeX2 = 800, TreeX1 = 500, TreeX0 = 200,
@@ -70,6 +70,13 @@ internal static class SelfTests
         w.PlayerRooms.Add(new TownManager { NpcId = 22, Home = new Vector2Int32(520, 100) });
         string source = Path.Combine(output, "fixture-source.wld"); WorldIO.Save(w, source); w.Tiles = null!;
         string sourceHash = Files.Inspect(source).Sha256;
+        Check("world_329_preserved", () => WorldIO.ReadVersion(source) == 329 && WorldIO.Load(source).Version == 329);
+        Check("reject_future_world_before_load", () =>
+        {
+            string newer = Path.Combine(output, "future.wld");
+            File.WriteAllBytes(newer, BitConverter.GetBytes(330));
+            return Reject(() => WorldIO.ReadVersion(newer));
+        });
         Check("source_real_wld_roundtrip", () => WorldIO.Load(source).TilesWide == 1040);
         Check("surface_not_layer_line_nearest_cave", () =>
         {

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "engineVersion": "1.4.5.8",
-  "engineSha256": "60C43A2AACC46844A32EF63672DFFA8BF827A754E69A0C87BA1188793B00777F",
-  "capturedAt": "2026-10-23T05:05:17.9663455+08:00",
+  "engineVersion": "1.4.6.2",
+  "engineSha256": "9D146933C25E1CE9B9578F3E403D6E7998606AFEF1B2B9B6199194DA04F615E7",
+  "capturedAt": "2026-12-17T22:47:57.6949799+08:00",
   "source": "actual bundled OTAPI / world instance, not web guesses",
   "networkStarted": false,
   "pluginsLoaded": false,
@@ -280,6 +280,11 @@
       "id": "noLightning",
       "description": "宙斯息怒了（禁用雷击）",
       "localization": "SecretSeedDescription.noLightning"
+    },
+    {
+      "id": "manySpiderCaves",
+      "description": "超大杯的蜘蛛（世界中出现更多蜘蛛洞）。",
+      "localization": "SecretSeedDescription.manySpiderCaves"
     }
   ]
 }
