@@ -5,7 +5,7 @@ using ThreeWorlds.Live;
 using Terraria;
 
 internal sealed record WorkerRequest(string Style = "classic", bool LivePreview = true, int PreviewIntervalMs = 1000, bool ProbeOnly = false, int Evil = 0, bool FloodProbe = false,
-    string[]? NativeSeeds = null, string[]? SeedTraits = null, bool SeedTests = false, int SeamWidth = 0);
+    string[]? NativeSeeds = null, string[]? SeedTraits = null, bool SeedTests = false, int SeamWidth = 0, string? WorldName = null);
 
 internal sealed class LiveSampler : IDisposable
 {

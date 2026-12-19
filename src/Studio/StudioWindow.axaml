@@ -31,7 +31,7 @@
         </Grid>
       </Border>
       <Border x:Name="SettingsPanel" Grid.Row="2" Margin="22,16,22,12" Padding="18,14" Background="#1B222D" CornerRadius="10" BorderBrush="#303B4C" BorderThickness="1">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
           <Grid ColumnDefinitions="1.1*,1.1*,1.3*,1.5*" ColumnSpacing="16">
             <StackPanel><TextBlock Classes="caption" Text="中间世界名称"/><TextBox x:Name="WorldName" Text="泰拉大陆"/></StackPanel>
             <StackPanel Grid.Column="1"><TextBlock Classes="caption" Text="生成种子 / 特殊种子码"/><TextBox x:Name="Seed" Text="20261023"/></StackPanel>
@@ -43,6 +43,13 @@
             <StackPanel Grid.Column="1"><TextBlock Classes="caption" Text="世界难度"/><ComboBox x:Name="DifficultyChoice"/></StackPanel>
             <StackPanel Grid.Column="2"><TextBlock Classes="caption" Text="特殊种子与组合特性"/><Button x:Name="SeedsButton" Content="种子特性合集…" Click="SeedsClick" HorizontalAlignment="Stretch" MinHeight="35" ToolTip.Tip="9种原生特殊种子、38项引擎特性，可组合并查看逐项说明。"/></StackPanel>
             <StackPanel Grid.Column="3"><TextBlock Classes="caption" Text="实时采样间隔"/><ComboBox x:Name="RefreshChoice"/></StackPanel>
+          </Grid>
+          <Grid x:Name="IndependentSeeds" Grid.Row="2" IsVisible="False" ColumnDefinitions="*,*,*,*,Auto" ColumnSpacing="12">
+            <StackPanel><TextBlock Classes="caption" Text="西图名称"/><TextBox x:Name="WestName" Text="苍穹圣域"/></StackPanel>
+            <StackPanel Grid.Column="1"><TextBlock Classes="caption" Text="西图种子"/><TextBox x:Name="WestSeed" Text="05162021"/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Classes="caption" Text="东图名称"/><TextBox x:Name="EastName" Text="苍穹魔域"/></StackPanel>
+            <StackPanel Grid.Column="3"><TextBlock Classes="caption" Text="东图种子"/><TextBox x:Name="EastSeed" Text="get fixed boi"/></StackPanel>
+            <Button Grid.Column="4" VerticalAlignment="Bottom" Content="苍穹传说预设" Click="SkyPresetClick" ToolTip.Tip="载入十周年、双邪恶、天顶三图，使用大型大师分区生存。"/>
           </Grid>
           <Expander x:Name="FoundationExpander" Grid.Row="2" Header="基础环境补全" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <StackPanel Spacing="10" Margin="0,10,0,2">

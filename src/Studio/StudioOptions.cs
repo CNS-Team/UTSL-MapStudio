@@ -9,6 +9,10 @@ public sealed class StudioOptions
     public int Difficulty { get; set; } = 2;
     public int EdgeInset { get; set; } = 40;
     public string Style { get; set; } = "classic";
+    public string WestName { get; set; } = "苍穹圣域";
+    public string WestSeed { get; set; } = "05162021";
+    public string EastName { get; set; } = "苍穹魔域";
+    public string EastSeed { get; set; } = "get fixed boi";
     public string WorldLayout { get; set; } = "continuous";
     public string SurvivalMode { get; set; } = "兼容";
     public string[] NativeSeeds { get; set; } = [];

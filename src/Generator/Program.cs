@@ -96,7 +96,7 @@ internal static class Program
                     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
                     {
                         op.Name, op.Width, op.Height, op.Difficulty, op.SourceWidth, op.Stride, op.Overlap,
-                        defaultWorld = op.Name, chain = op.Specs(), entryOrder = new[] { op.Name, op.Name + "·西", op.Name + "·东" },
+                        defaultWorld = op.Name, chain = op.Specs(), entryOrder = new[] { op.Name, op.Specs()[0].Name, op.Specs()[2].Name }, seeds = Enumerable.Range(0, 3).Select(op.SeedFor),
                         westBoundary = op.EdgeInset, eastBoundary = op.Width - op.EdgeInset
                     }, Files.Json));
                     return 0;

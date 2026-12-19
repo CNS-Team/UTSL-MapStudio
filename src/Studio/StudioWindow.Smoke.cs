@@ -29,7 +29,7 @@ public sealed partial class StudioWindow
         Check("no_console_window", () => GetConsoleWindow() == IntPtr.Zero);
         Check("default_large_master", () => Options() is { Width: 8400, Height: 2400, Difficulty: 2 });
         Check("eleven_original_styles_retained", () => StyleChoice.ItemCount == 11);
-        Check("three_generation_modes", () => LayoutChoice.ItemCount == 3);
+        Check("four_generation_modes", () => LayoutChoice.ItemCount == 4);
         Check("nine_environment_checks", () => features.Count == 9);
         Check("root_map_output", () => Path.GetDirectoryName(OutputPath.Text) == Program.MapsRoot);
         Check("legacy_engine_exists", () => File.Exists(Program.Runner));
@@ -102,6 +102,13 @@ public sealed partial class StudioWindow
             mode.SelectedIndex = 0;
             return valid;
         });
+        LayoutChoice.SelectedIndex = 3;
+        SkyPresetClick(null, null!);
+        Check("three_native_seeds", () => IndependentSeeds.IsVisible && Options() is {
+            WestName: "苍穹圣域", Name: "苍穹大陆", EastName: "苍穹魔域", WestSeed: "05162021",
+            Seed: "05162020", EastSeed: "get fixed boi", WorldLayout: "seed-stitch", SurvivalMode: "分区生存" });
+        await Task.Delay(100);
+        await Snapshot(Path.Combine(directory, "10-native-triple.png"));
         NormalClick(null, null!); Check("normal_mode_resolved", () => Options().WorldLayout == "normal-stitch"); ContinuousClick(null, null!);
         Check("continuous_mode_resolved", () => Options().WorldLayout == "continuous");
         if (preview != null && File.Exists(preview))

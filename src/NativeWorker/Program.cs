@@ -93,7 +93,9 @@ internal static class Program
         Game.maxTilesX = width;
         Game.maxTilesY = height;
         Game.GameMode = difficulty;
-        Game.worldName = "SeamSource";
+        if (request.WorldName is string n && (string.IsNullOrWhiteSpace(n) || n.Length > 40 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || n is "." or ".."))
+            throw new InvalidDataException("世界名无效。");
+        Game.worldName = loading ? "SeamSource" : request.WorldName ?? "SeamSource";
         Game.autoGen = !loading;
         Game.AutogenSeedName = seed;
         WorldGen.WorldGenParam_Evil = request.Evil switch { 1 => 0, 2 => 1, _ => -1 };
@@ -180,7 +182,8 @@ internal static class Program
         sampler.Finish();
         Stage("offline-world-saved");
         string file = Game.worldPathName;
-        if (!Path.GetFullPath(file).Equals(Path.GetFullPath("Worlds/SeamSource.wld"), StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), Path.GetFullPath("Worlds"), StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(file) || !file.EndsWith(".wld", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("原生地图未写入指定工作目录。");
         using var header = new BinaryReader(File.OpenRead(file));
         int worldVersion = header.ReadInt32();
@@ -188,7 +191,7 @@ internal static class Program
         File.WriteAllText("native-result.json", JsonSerializer.Serialize(new
         {
             completed = true, engine = "OTAPI.Upcoming", path = file, loading, engineVersion = SeedCatalog.Current.EngineVersion, worldVersion,
-            worldId = Game.worldID, width = Game.maxTilesX, height = Game.maxTilesY,
+            name = Game.worldName, Game.tenthAnniversaryWorld, worldId = Game.worldID, width = Game.maxTilesX, height = Game.maxTilesY,
             difficulty = Game.GameMode, seed = Game.ActiveWorldFileData.SeedText,
             spawnX = Game.spawnTileX, spawnY = Game.spawnTileY,
             style = request.Style, inputSeed = seed, Game.skyblockWorld, Game.zenithWorld,

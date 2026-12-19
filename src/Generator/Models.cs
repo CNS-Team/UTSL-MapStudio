@@ -15,6 +15,10 @@ public sealed class Options
     public string? Source { get; set; }
     public bool UniqueOverlapLoot { get; set; } = false;
     public string Style { get; set; } = "classic";
+    public string WestName { get; set; } = "苍穹圣域";
+    public string WestSeed { get; set; } = "05162021";
+    public string EastName { get; set; } = "苍穹魔域";
+    public string EastSeed { get; set; } = "get fixed boi";
     public string WorldLayout { get; set; } = "continuous";
     public string SurvivalMode { get; set; } = "兼容";
     public string[] NativeSeeds { get; set; } = [];
@@ -31,9 +35,20 @@ public sealed class Options
         _ = Live.StyleCatalog.Get(Style);
         Live.SeedCatalog.ValidateForStyle(Style, NativeSeeds, SeedTraits);
         if (SurvivalMode is not ("兼容" or "独立世界" or "统一生存" or "分区生存")) throw new ArgumentException("未知生存模式。");
-        if (WorldLayout is not ("continuous" or "normal-stitch" or "land-stitch")) throw new ArgumentException("未知三图生成方式。");
+        if (WorldLayout is not ("continuous" or "normal-stitch" or "land-stitch" or "seed-stitch")) throw new ArgumentException("未知三图生成方式。");
         if (WorldLayout != "continuous" && (Foundations.Mode == "enabled" || Style != "classic" || Source != null || NativeSeeds.Length > 0 || SeedTraits.Length > 0))
             throw new ArgumentException("独立标准三世界用于原版普通地形，不能导入单张母图；特殊样式/空岛请使用连续母图模式。");
+        if (WorldLayout == "seed-stitch")
+        {
+            var names = Specs().Select(s => s.Name).ToArray();
+            if (names.Any(n => string.IsNullOrWhiteSpace(n) || n.Length > 40 || n != n.Trim() || n.EndsWith('.') ||
+                n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || n.Any(char.IsControl) ||
+                System.Text.RegularExpressions.Regex.IsMatch(n, @"(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)")) ||
+                names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != 3)
+                throw new ArgumentException("西中东世界名称必须有效且互不重名。");
+            if (new[] { WestSeed, Seed, EastSeed }.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 256 || s.Any(char.IsControl)))
+                throw new ArgumentException("请分别填写西中东种子，每项最多 256 字符。");
+        }
         Foundations.Validate();
         if (PreviewIntervalMs is < 500 or > 5000) throw new ArgumentException("预览刷新间隔必须在500..5000ms内。");
         if (Seed.Length > 256 || Seed.Any(char.IsControl)) throw new ArgumentException("种子不能含控制字符，最多256字符。");
@@ -49,10 +64,16 @@ public sealed class Options
         if (string.IsNullOrWhiteSpace(Output)) throw new ArgumentException("必须指定新的输出目录。");
         if (Source is not null && !File.Exists(Source)) throw new FileNotFoundException("源地图不存在。", Source);
     }
+    public string SeedFor(int index) => WorldLayout switch
+    {
+        "seed-stitch" => index switch { 0 => WestSeed, 1 => Seed, 2 => EastSeed, _ => throw new ArgumentOutOfRangeException(nameof(index)) },
+        "continuous" => Seed,
+        _ => Pipeline.NormalSeed(Seed, index)
+    };
     public SliceSpec[] Specs(int sourceOffset = 0) => [
-        new("west", Name + "·西", sourceOffset, Width, Height),
+        new("west", WorldLayout == "seed-stitch" ? WestName : Name + "·西", sourceOffset, Width, Height),
         new("middle", Name, sourceOffset + Stride, Width, Height),
-        new("east", Name + "·东", sourceOffset + Stride * 2, Width, Height)
+        new("east", WorldLayout == "seed-stitch" ? EastName : Name + "·东", sourceOffset + Stride * 2, Width, Height)
     ];
 }
 

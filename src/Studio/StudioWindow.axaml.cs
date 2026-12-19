@@ -23,7 +23,7 @@ public sealed partial class StudioWindow : Window
     {
         InitializeComponent();
         StyleChoice.ItemsSource = StyleCatalog.All.Select(s => s.Name).ToArray(); StyleChoice.SelectedIndex = 0;
-        LayoutChoice.ItemsSource = new[] { "连续母图 · 整体切片", "独立标准三世界 · 同海平面", "独立生态大陆 · 两片外海" }; LayoutChoice.SelectedIndex = 0;
+        LayoutChoice.ItemsSource = new[] { "连续母图 · 整体切片", "独立标准三世界 · 同海平面", "独立生态大陆 · 两片外海", "独立三种子 · 边境互通" }; LayoutChoice.SelectedIndex = 0;
         SurvivalChoice.ItemsSource = new[] { "生存规则 · 兼容", "独立世界", "统一生存", "分区生存" }; SurvivalChoice.SelectedIndex = 0;
         SizeChoice.ItemsSource = new[] { "大世界 8400 × 2400", "中世界 6400 × 1800", "小世界 4200 × 1200" }; SizeChoice.SelectedIndex = 0;
         DifficultyChoice.ItemsSource = new[] { "普通", "专家", "大师", "旅行" }; DifficultyChoice.SelectedIndex = 2;
@@ -35,7 +35,10 @@ public sealed partial class StudioWindow : Window
         ConfigureParameterTips(); UpdateSeedSummary();
         MapView.PositionChanged = text => FooterText.Text = text;
         SeamsCheck.IsCheckedChanged += (_, _) => { MapView.ShowSeams = SeamsCheck.IsChecked == true; MapView.InvalidateVisual(); };
-        LayoutChoice.SelectionChanged += (_, _) => { ModeHint.Text = LayoutChoice.SelectedIndex == 2 ? "独立生态 · 陆地相接 · 仅西端和东端有海" : LayoutChoice.SelectedIndex == 1 ? "三张独立标准地图 · 同Y海平面接缝" : "1 西  ↔  2 中（默认） ↔  3 东"; };
+        LayoutChoice.SelectionChanged += (_, _) => {
+            IndependentSeeds.IsVisible = LayoutChoice.SelectedIndex == 3;
+            FoundationExpander.IsVisible = !IndependentSeeds.IsVisible;
+            ModeHint.Text = IndependentSeeds.IsVisible ? "三张原图 · 中图种子填在首行 · 保留原生出生点" : LayoutChoice.SelectedIndex == 2 ? "独立生态 · 陆地相接 · 仅西端和东端有海" : LayoutChoice.SelectedIndex == 1 ? "三张独立标准地图 · 同Y海平面接缝" : "1 西  ↔  2 中（默认） ↔  3 东"; };
         poll.Tick += async (_, _) => await Poll(); poll.Start();
         Closing += (_, e) => { if (runner != null) { e.Cancel = true; closeAfterCancel = true; RequestCancel(); } };
         Closed += (_, _) => poll.Stop();
@@ -53,19 +56,30 @@ public sealed partial class StudioWindow : Window
             }
         };
     }
+    void SkyPresetClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        Apply(new StudioOptions {
+            Name = "苍穹大陆", Seed = "05162020", WorldLayout = "seed-stitch", SurvivalMode = "分区生存",
+            Difficulty = 2, Width = 8400, Height = 2400, Output = OutputPath.Text ?? Data.NewOutput()
+        });
+    }
     StudioOptions Options()
     {
         var dims = SizeChoice.SelectedIndex == 0 ? (8400, 2400) : SizeChoice.SelectedIndex == 1 ? (6400, 1800) : (4200, 1200);
-        return new() { Name = WorldName.Text?.Trim() ?? "", Seed = Seed.Text?.Trim() ?? "", Width = dims.Item1, Height = dims.Item2, Difficulty = DifficultyChoice.SelectedIndex,
-            Style = StyleCatalog.All[StyleChoice.SelectedIndex].Id, WorldLayout = LayoutChoice.SelectedIndex switch { 1 => "normal-stitch", 2 => "land-stitch", _ => "continuous" }, SurvivalMode = SurvivalModes[SurvivalChoice.SelectedIndex], Source = source, NativeSeeds = nativeSeeds.ToArray(), SeedTraits = seedTraits.ToArray(),
+        return new() { Name = WorldName.Text?.Trim() ?? "", Seed = Seed.Text?.Trim() ?? "",
+            WestName = WestName.Text?.Trim() ?? "", WestSeed = WestSeed.Text?.Trim() ?? "",
+            EastName = EastName.Text?.Trim() ?? "", EastSeed = EastSeed.Text?.Trim() ?? "", Width = dims.Item1, Height = dims.Item2, Difficulty = DifficultyChoice.SelectedIndex,
+            Style = StyleCatalog.All[StyleChoice.SelectedIndex].Id, WorldLayout = LayoutChoice.SelectedIndex switch { 1 => "normal-stitch", 2 => "land-stitch", 3 => "seed-stitch", _ => "continuous" }, SurvivalMode = SurvivalModes[SurvivalChoice.SelectedIndex], Source = source, NativeSeeds = nativeSeeds.ToArray(), SeedTraits = seedTraits.ToArray(),
             LivePreview = LiveCheck.IsChecked == true, PreviewIntervalMs = new[] { 500, 1000, 2000, 5000 }[RefreshChoice.SelectedIndex], Output = OutputPath.Text?.Trim() ?? "",
             Foundations = new() { Mode = new[] { "skyblock-auto", "enabled", "disabled" }[FoundationChoice.SelectedIndex], Features = features.Where(p => p.Value.IsChecked == true).Select(p => p.Key).ToArray() } };
     }
     void Apply(StudioOptions o)
     {
+        WestName.Text = o.WestName; WestSeed.Text = o.WestSeed;
+        EastName.Text = o.EastName; EastSeed.Text = o.EastSeed;
         WorldName.Text = o.Name; Seed.Text = o.Seed; SizeChoice.SelectedIndex = o.Width == 8400 ? 0 : o.Width == 6400 ? 1 : 2; DifficultyChoice.SelectedIndex = o.Difficulty;
         nativeSeeds = o.NativeSeeds.ToArray(); seedTraits = o.SeedTraits.ToArray(); UpdateSeedSummary();
-        StyleChoice.SelectedIndex = Array.FindIndex(StyleCatalog.All, s => s.Id == o.Style); LayoutChoice.SelectedIndex = o.WorldLayout switch { "normal-stitch" => 1, "land-stitch" => 2, _ => 0 };
+        StyleChoice.SelectedIndex = Array.FindIndex(StyleCatalog.All, s => s.Id == o.Style); LayoutChoice.SelectedIndex = o.WorldLayout switch { "normal-stitch" => 1, "land-stitch" => 2, "seed-stitch" => 3, _ => 0 };
         int survival = Array.IndexOf(SurvivalModes, o.SurvivalMode);
         SurvivalChoice.SelectedIndex = survival >= 0 ? survival : throw new ArgumentException("未知生存模式。");
         LiveCheck.IsChecked = o.LivePreview; OutputPath.Text = o.Output; source = o.Source; ImportButton.Content = source == null ? "导入母图…" : "已导入母图";
@@ -101,7 +115,7 @@ public sealed partial class StudioWindow : Window
             var o = Options();
             if (string.IsNullOrWhiteSpace(o.Name) || string.IsNullOrWhiteSpace(o.Output)) throw new ArgumentException("请填写世界名称和输出目录。");
             SeedCatalog.ValidateForStyle(o.Style, o.NativeSeeds, o.SeedTraits);
-            if (o.WorldLayout != "continuous" && (o.Style != "classic" || o.Source != null || o.Foundations.Mode == "enabled" || o.NativeSeeds.Length > 0 || o.SeedTraits.Length > 0)) throw new ArgumentException("两种独立模式仅用于正常原版地形；特殊样式/种子特性/导入母图/自定义补全请选连续母图。");
+            if (o.WorldLayout != "continuous" && (o.Style != "classic" || o.Source != null || o.Foundations.Mode == "enabled" || o.NativeSeeds.Length > 0 || o.SeedTraits.Length > 0)) throw new ArgumentException("独立模式请直接填写种子，特殊样式、组合特性、导入母图和自定义补全仅支持连续母图。");
             if (!File.Exists(Program.Runner)) throw new FileNotFoundException("本地生成引擎缺失。", Program.Runner);
             string job = Path.Combine(Program.RuntimeRoot, "运行记录", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")); Directory.CreateDirectory(job);
             string request = Path.Combine(job, "request.json"); cancelFile = Path.Combine(job, "cancel.request"); Data.Write(request, o);

@@ -12,7 +12,7 @@ internal static class NormalWorldTests
         bool Reject(Action a) { try { a(); return false; } catch { return true; } }
         Check("normal_layout_valid", () => { new Options { WorldLayout = "normal-stitch", Output = output }.Validate(); return true; });
         Check("land_stitch_layout_valid", () => { new Options { WorldLayout = "land-stitch", Output = output }.Validate(); return true; });
-        foreach (string layout in new[] { "continuous", "normal-stitch", "land-stitch" })
+        foreach (string layout in new[] { "continuous", "normal-stitch", "land-stitch", "seed-stitch" })
         foreach (string mode in new[] { "兼容", "独立世界", "统一生存", "分区生存" })
             Check("export_" + layout + "_" + mode, () =>
             {
@@ -28,9 +28,15 @@ internal static class NormalWorldTests
                 return edge.GetProperty("生存模式").GetString() == mode &&
                     edge.GetProperty("首尾相连成环").GetBoolean() == survival &&
                     edge.GetProperty("落点内缩_格").GetInt32() == (survival ? 1 : 2) &&
-                    edge.GetProperty("魔法海螺跨图").GetBoolean() == (layout != "normal-stitch") &&
+                    edge.GetProperty("魔法海螺跨图").GetBoolean() == (layout is not ("normal-stitch" or "seed-stitch")) &&
                     route.GetProperty("routes").GetArrayLength() == (survival ? 6 : 4);
             });
+        Check("native_seed_collision_rejected", () =>
+        {
+            try { new Options { WorldLayout = "seed-stitch", Name = "苍穹圣域", Output = output }.Validate(); }
+            catch (ArgumentException) { return true; }
+            return false;
+        });
         Check("unknown_survival_rejected", () =>
         {
             var request = System.Text.Json.JsonSerializer.Deserialize<Options>("{\"SurvivalMode\":\"unknown\"}")!;
