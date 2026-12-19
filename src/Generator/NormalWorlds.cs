@@ -29,7 +29,7 @@ internal static class NormalWorlds
                 throw new InvalidDataException($"{w.Title} 海边接缝有原生框架对象 {t.Type}@{x},{y}；拒绝破坏对象，请更换种子。");
         }
     }
-    static Tile Natural(Tile t, World w)
+    internal static Tile Natural(Tile t, World w)
     {
         // Never extrude a framed chest, door, tree or other multi-tile object.
         if (t.IsActive && (t.IsChest() || t.IsSign() || t.IsTileEntity() || t.Type < w.TileFrameImportant.Length && w.TileFrameImportant[t.Type]))
@@ -118,42 +118,53 @@ internal static class NormalWorlds
         int seaY = FindSea(middle, o.EdgeInset); double ground = middle.GroundLevel, rock = middle.RockLevel;
         var profile = Enumerable.Range(0, o.Height).Select(y => Natural(middle.Tiles[o.EdgeInset, y], middle)).ToArray();
         middle.Tiles = null!; WorldIO.Collect();
+        var land = o.WorldLayout == "land-stitch" ? new LandSeams(inputs, o, ct) : null;
+        if (land != null) seaY = land.Sea;
         var audits = new List<NormalCoastAudit>();
         for (int i = 0; i < 3; i++)
         {
             ct.ThrowIfCancellationRequested(); var w = WorldIO.Load(inputs[i]);
             if (w.TilesWide != o.Width || w.TilesHigh != o.Height || w.GameMode != o.Difficulty || w.SkyblockWorld || w.RemixWorld || w.ZenithWorld)
                 throw new InvalidDataException("独立地图尺寸/难度/原版地形不符合要求。");
-            string before = WorldIO.Digest(w, 220, o.Width - 440);
+            int margin = o.WorldLayout == "land-stitch" ? Math.Min(480, o.Width / 3) : 220;
+            string before = WorldIO.Digest(w, margin, o.Width - 2 * margin);
             var objectMoves = ProtectFrameObjects(w, o.Overlap);
             var chestMoves = objectMoves.SelectMany(m => m.ChestMoves).ToArray();
             GuardBand(w, 0, o.Overlap); GuardBand(w, o.Width - o.Overlap, o.Overlap);
             long changed = 0;
-            for (int x = 0; x < o.Width; x++)
+            if (land != null)
             {
-                if (x >= o.Overlap && x < o.Width - o.Overlap) continue;
-                for (int y = 0; y < o.Height; y++) if (!w.Tiles[x, y].Equals(profile[y])) { w.Tiles[x, y] = profile[y]; changed++; }
+                changed = land.Prepare(w, i, o.Overlap, objectMoves);
+                LandSeams.Verify(w, i, o.EdgeInset, seaY);
             }
-            // Normalize the connected ocean WATER surface, not just GroundLevel metadata.
-            // Inland terrain, caves, dungeon, temple, NPCs, chests and loot remain in place.
-            foreach (bool east in new[] { false, true }) for (int distance = o.Overlap; distance < 220; distance++)
+            else
             {
-                int x = east ? o.Width - 1 - distance : distance; int oldSea;
-                try { oldSea = FindSea(w, x); } catch (InvalidDataException) { break; }
-                int bottom = oldSea; while (bottom + 1 < o.Height / 2 && !w.Tiles[x, bottom + 1].IsActive && w.Tiles[x, bottom + 1].LiquidAmount > 0 && w.Tiles[x, bottom + 1].LiquidType == LiquidType.Water) bottom++;
-                if (bottom <= seaY) break;
-                for (int y = Math.Min(oldSea, seaY); y <= bottom; y++)
+                for (int x = 0; x < o.Width; x++)
                 {
-                    if (objectMoves.Any(m => m.To.Contains(x, y)) || chestMoves.Any(m => new Rectangle(m.ToX, m.ToY, 2, 3).Contains(x, y))) continue;
-                    var t = w.Tiles[x, y]; if (t.IsActive || t.LiquidAmount > 0 && t.LiquidType != LiquidType.Water) continue;
-                    byte amount = y < seaY ? (byte)0 : (byte)255;
-                    if (t.LiquidAmount != amount) { t.LiquidAmount = amount; t.LiquidType = LiquidType.Water; w.Tiles[x, y] = t; changed++; }
+                    if (x >= o.Overlap && x < o.Width - o.Overlap) continue;
+                    for (int y = 0; y < o.Height; y++) if (!w.Tiles[x, y].Equals(profile[y])) { w.Tiles[x, y] = profile[y]; changed++; }
+                }
+                // Normalize the connected ocean WATER surface, not just GroundLevel metadata.
+                // Inland terrain, caves, dungeon, temple, NPCs, chests and loot remain in place.
+                foreach (bool east in new[] { false, true }) for (int distance = o.Overlap; distance < 220; distance++)
+                {
+                    int x = east ? o.Width - 1 - distance : distance; int oldSea;
+                    try { oldSea = FindSea(w, x); } catch (InvalidDataException) { break; }
+                    int bottom = oldSea; while (bottom + 1 < o.Height / 2 && !w.Tiles[x, bottom + 1].IsActive && w.Tiles[x, bottom + 1].LiquidAmount > 0 && w.Tiles[x, bottom + 1].LiquidType == LiquidType.Water) bottom++;
+                    if (bottom <= seaY) break;
+                    for (int y = Math.Min(oldSea, seaY); y <= bottom; y++)
+                    {
+                        if (objectMoves.Any(m => m.To.Contains(x, y)) || chestMoves.Any(m => new Rectangle(m.ToX, m.ToY, 2, 3).Contains(x, y))) continue;
+                        var t = w.Tiles[x, y]; if (t.IsActive || t.LiquidAmount > 0 && t.LiquidType != LiquidType.Water) continue;
+                        byte amount = y < seaY ? (byte)0 : (byte)255;
+                        if (t.LiquidAmount != amount) { t.LiquidAmount = amount; t.LiquidType = LiquidType.Water; w.Tiles[x, y] = t; changed++; }
+                    }
                 }
             }
             w.GroundLevel = ground; w.RockLevel = rock;
-            string after = WorldIO.Digest(w, 220, o.Width - 440);
+            string after = WorldIO.Digest(w, margin, o.Width - 2 * margin);
             if (before != after) throw new InvalidDataException("标准模式意外改动内陆，拒绝输出。");
-            foreach (int x in new[] { o.EdgeInset, o.Width - o.EdgeInset - 1 }) if (FindSea(w, x) != seaY) throw new InvalidDataException("物理海面Y未对齐。");
+            if (o.WorldLayout != "land-stitch") foreach (int x in new[] { o.EdgeInset, o.Width - o.EdgeInset - 1 }) if (FindSea(w, x) != seaY) throw new InvalidDataException("物理海面Y未对齐。");
             foreach (var move in objectMoves) if (FoundationWorlds.RegionDigest(w, move.To) != move.TileDigest) throw new InvalidDataException($"保护对象在保存前改变 type={move.Type},from={move.From},to={move.To}");
             string path = Path.Combine(output, "prepared-" + o.Specs()[i].Role + ".wld"); WorldIO.Save(w, path);
             foreach (var move in chestMoves) if (Loot(w.Chests.Single(c => c.X == move.ToX && c.Y == move.ToY)) != move.LootDigest) throw new InvalidDataException("保护宝箱最终验收失败。");

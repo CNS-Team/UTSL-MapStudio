@@ -15,7 +15,7 @@ internal sealed partial class Pipeline(Action<string> log)
     public async Task RunAsync(Options o, CancellationToken ct)
     {
         o.Validate();
-        if (o.WorldLayout == "normal-stitch") { await RunIndependentAsync(o, ct); return; }
+        if (o.WorldLayout is "normal-stitch" or "land-stitch") { await RunIndependentAsync(o, ct); return; }
         await Gate.WaitAsync(ct);
         bool ownsOutput = false;
         string output = Path.GetFullPath(o.Output);
@@ -93,7 +93,7 @@ internal sealed partial class Pipeline(Action<string> log)
             Stage?.Invoke("整形两处接缝同Y通道（不改出生点）", .77);
             var prepared = SeamPreparation.Prepare(w, o, offset);
             source = Path.Combine(output, "prepared-source.wld"); WorldIO.Save(w, source);
-            Files.Write(Path.Combine(output, "seam-passage-result.json"), new { prepared, policy = "8-column shared geological profile; object rows preserved; obstructed bodies explicitly counted (user accepts clipping); exact-Y + 1-2 tile inset; no online carving", productionTouched = false });
+            Files.Write(Path.Combine(output, "seam-passage-result.json"), new { prepared, policy = "8-column shared geological profile; object rows preserved; obstructed bodies explicitly counted (user accepts clipping); ground preference and same-Y fallback; no online carving", productionTouched = false });
             PreviewSource?.Invoke(Path.Combine(output, "native-source"), true);
             var sourceInfo = Files.Inspect(source);
             w.Tiles = null!; WorldIO.Collect();
@@ -153,7 +153,7 @@ internal sealed partial class Pipeline(Action<string> log)
         string request = work + ".request.json";
         Directory.CreateDirectory(Path.GetDirectoryName(work)!);
         Files.Write(request, new { Style = options?.Style ?? "classic", LivePreview = options?.LivePreview ?? false,
-            PreviewIntervalMs = options?.PreviewIntervalMs ?? 1000, Evil = evil, SeamWidth = load == null && options?.WorldLayout == "normal-stitch" ? options.Overlap : 0, NativeSeeds = options?.NativeSeeds ?? [], SeedTraits = options?.SeedTraits ?? [] });
+            PreviewIntervalMs = options?.PreviewIntervalMs ?? 1000, Evil = evil, SeamWidth = load == null && options?.WorldLayout is ("normal-stitch" or "land-stitch") ? options.Overlap : 0, NativeSeeds = options?.NativeSeeds ?? [], SeedTraits = options?.SeedTraits ?? [] });
         if (load == null) PreviewSource?.Invoke(work, width > 8400);
         var psi = new ProcessStartInfo(Path.Combine(Program.ToolRoot, "worker", "UTSL.WorldGen.Worker.exe"))
         { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -214,12 +214,14 @@ internal sealed partial class Pipeline(Action<string> log)
     {
         string dir = Path.Combine(output, "config-fragments"); Directory.CreateDirectory(dir);
         var specs = o.Specs(offset);
+        bool survival = o.SurvivalMode is "统一生存" or "分区生存";
+        int landing = survival ? 1 : 2;
         Files.Write(Path.Combine(dir, "launcher.fragment.json"), new
         {
             launcher = new { joinServer = "first", autoStartServers = new[] { specs[1], specs[0], specs[2] }
-                .Select(s => new { name = s.Name, worldName = s.Name, seed = o.Seed,
+                .Select(s => new { name = s.Name, worldName = s.Name, seed = o.WorldLayout == "continuous" ? o.Seed : NormalSeed(o.Seed, Array.IndexOf(specs, s)),
                     difficulty = new[] { "normal", "expert", "master", "creative" }[o.Difficulty],
-                    size = o.Width == 8400 ? "large" : o.Width == 6400 ? "medium" : "small", evil = "random" }).ToArray() },
+                    size = o.Width == 8400 ? "large" : o.Width == 6400 ? "medium" : "small", evil = o.WorldLayout == "continuous" ? "random" : s.Role == "east" ? "crimson" : "corruption" }).ToArray() },
             _notice = "仅launcher字段片段，不是完整生产配置；先放置本批三张Worlds/同名.wld，再合并现有配置。缺图可能触发UTSL重新生成独立地图，因此绝不能缺图直接启动。"
         });
         var edges = new Dictionary<string, object>();
@@ -228,10 +230,9 @@ internal sealed partial class Pipeline(Action<string> log)
         edges[o.Name + "·东"] = new Dictionary<string, int?> { ["西"] = o.EdgeInset, ["东"] = null };
         Files.Write(Path.Combine(dir, "EdgeStitch.json"), new Dictionary<string, object>
         {
-            ["世界链"] = specs.Select(s => s.Name).ToArray(), ["首尾相连成环"] = false,
-            ["边缘带宽度_格"] = o.EdgeInset, ["传送冷却_毫秒"] = 250, ["落点内缩_格"] = 2, ["仅朝外移动时触发"] = true,
-            ["强制同Y穿越"] = true,
-            ["陆地边缘"] = edges, ["边缘触发余量_格"] = 0, ["切片间距_格"] = o.Stride,
+            ["世界链"] = specs.Select(s => s.Name).ToArray(), ["魔法海螺跨图"] = o.WorldLayout != "normal-stitch", ["首尾相连成环"] = survival, ["生存模式"] = o.SurvivalMode,
+            ["边缘带宽度_格"] = o.EdgeInset, ["传送冷却_毫秒"] = 250, ["落点内缩_格"] = landing, ["仅朝外移动时触发"] = !survival,
+            ["陆地边缘"] = survival ? new Dictionary<string, object>() : edges, ["边缘触发余量_格"] = 0, ["切片间距_格"] = o.Stride,
             ["启用"] = true, ["换乘日志"] = true, ["诊断日志"] = false, ["诊断间隔_毫秒"] = 5000
         });
         var routes = new List<object>();
@@ -242,10 +243,15 @@ internal sealed partial class Pipeline(Action<string> log)
             routes.Add(new { from = specs[i].Name, to = specs[i + 1].Name, sourceX = o.Width - o.EdgeInset, targetX = o.EdgeInset, globalX, y = "unchanged", direction = "east" });
             routes.Add(new { from = specs[i + 1].Name, to = specs[i].Name, sourceX = o.EdgeInset, targetX = o.Width - o.EdgeInset, globalX, y = "unchanged", direction = "west" });
         }
+        if (survival)
+        {
+            routes.Add(new { from = specs[0].Name, to = specs[2].Name, sourceX = o.EdgeInset, targetX = o.Width - o.EdgeInset, wrap = true, direction = "west" });
+            routes.Add(new { from = specs[2].Name, to = specs[0].Name, sourceX = o.Width - o.EdgeInset, targetX = o.EdgeInset, wrap = true, direction = "east" });
+        }
         Files.Write(Path.Combine(dir, "seam-routing-contract.json"), new { defaultWorld = o.Name, routes,
-            landingInsetTiles = 2, yPolicy = "exact-source-player-position-Y-HARD-PRIORITY-no-floor-search-no-spawn-fallback", velocityPolicy = "restore-source-velocity-after-native-teleport",
-            trigger = "接触可活动边界，非接近即传送；目标碰撞箱在对侧边缘内1–2格；逻辑接缝同坐标，实际落点有1–2格安全内缩；不使用世界出生点",
-            requires = "需要同包EdgeStitch 1.3.0或兼容实现；候选未自动安装，不能声称旧版已支持；不修改维度插件", e2e = "UNVERIFIED" });
+            landingInsetTiles = landing, yPolicy = "ground-first-if-standing-then-same-Y-no-spawn-fallback", velocityPolicy = "restore-source-velocity-after-native-teleport",
+            trigger = survival ? "触边生效，落点优先内缩1格，受阻再试0格，最外侧首尾互通" : "触边且向外移动生效，内侧接缝互通",
+            requires = "生存规则需要 EdgeStitch 1.6.0 或兼容实现，须单独安装", e2e = "UNVERIFIED" });
     }
     public static void VerifyExisting(string output, Action<string> log)
     {
@@ -265,6 +271,19 @@ internal sealed partial class Pipeline(Action<string> log)
             var actual = Files.Inspect(path);
             if (actual.Bytes != s.File.Bytes || actual.Sha256 != s.File.Sha256) throw new InvalidDataException("地图大小/SHA不符：" + path);
             var w = WorldIO.Load(path);
+            if (o.WorldLayout == "land-stitch")
+            {
+                int i = paths.Count - 1;
+                seaY ??= NormalWorlds.FindSea(w, o.EdgeInset);
+                seaGround ??= w.GroundLevel;
+                seaRock ??= w.RockLevel;
+                LandSeams.Verify(w, i, o.EdgeInset, seaY.Value);
+                if (w.GroundLevel != seaGround || w.RockLevel != seaRock)
+                    throw new InvalidDataException("独立生态图层高度不一致。");
+                var missing = FoundationWorlds.Scan(w).Where(f => f.Id != (i == 2 ? "corruption" : "crimson") && !f.Present).ToArray();
+                if (missing.Length != 0)
+                    throw new InvalidDataException($"{w.Title} 缺少 {string.Join("、", missing.Select(f => f.Name))}，请更换种子。");
+            }
             if (o.WorldLayout == "normal-stitch")
             {
                 int y = NormalWorlds.FindSea(w, o.EdgeInset); seaY ??= y; seaGround ??= w.GroundLevel; seaRock ??= w.RockLevel;
@@ -281,16 +300,26 @@ internal sealed partial class Pipeline(Action<string> log)
         var a = WorldIO.Compare(paths[0], paths[1], o.Overlap); var b = WorldIO.Compare(paths[1], paths[2], o.Overlap);
         if (a.Mismatches != 0 || b.Mismatches != 0 || a.LeftDigest != a.RightDigest || b.LeftDigest != b.RightDigest)
             throw new InvalidDataException("接缝被改动。");
+        long compared = a.ComparedTiles + b.ComparedTiles;
+        if (o.WorldLayout == "land-stitch")
+        {
+            var outer = WorldIO.Compare(paths[2], paths[0], o.Overlap);
+            if (outer.Mismatches != 0 || outer.LeftDigest != outer.RightDigest)
+                throw new InvalidDataException("首尾外海接缝被改动。");
+            compared += outer.ComparedTiles;
+        }
         using var edge = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "config-fragments", "EdgeStitch.json")));
         var e = edge.RootElement;
         if (e.GetProperty("切片间距_格").GetInt32() != o.Stride || e.GetProperty("边缘触发余量_格").GetInt32() != 0 ||
-            e.GetProperty("首尾相连成环").GetBoolean() || !e.GetProperty("世界链").EnumerateArray().Select(x => x.GetString()).SequenceEqual(expectedSpecs.Select(x => x.Name)))
+            (e.TryGetProperty("生存模式", out var mode) ? mode.GetString() : "兼容") != o.SurvivalMode ||
+            (e.TryGetProperty("魔法海螺跨图", out var ocean) ? ocean.GetBoolean() != (o.WorldLayout != "normal-stitch") : mode.ValueKind != JsonValueKind.Undefined) ||
+            e.GetProperty("首尾相连成环").GetBoolean() != (o.SurvivalMode is "统一生存" or "分区生存") || !e.GetProperty("世界链").EnumerateArray().Select(x => x.GetString()).SequenceEqual(expectedSpecs.Select(x => x.Name)))
             throw new InvalidDataException("EdgeStitch片段与本批地图不一致。");
         using var launcher = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "config-fragments", "launcher.fragment.json")));
         var l = launcher.RootElement.GetProperty("launcher");
         if (l.GetProperty("joinServer").GetString() != "first" ||
             !l.GetProperty("autoStartServers").EnumerateArray().Select(s => s.GetProperty("worldName").GetString()).SequenceEqual(new[] { o.Name, o.Name + "·西", o.Name + "·东" }))
             throw new InvalidDataException("默认进入中间世界的启动片段不一致。");
-        log($"验证通过：3世界SHA/完整图格与元数据摘要/中央安全出生点；两接缝{a.ComparedTiles + b.ComparedTiles:N0}格全部一致。");
+        log($"验证通过：3世界SHA/完整图格与元数据摘要/中央安全出生点；接缝共{compared:N0}格全部一致。");
     }
 }

@@ -10,6 +10,7 @@ public sealed class StudioOptions
     public int EdgeInset { get; set; } = 40;
     public string Style { get; set; } = "classic";
     public string WorldLayout { get; set; } = "continuous";
+    public string SurvivalMode { get; set; } = "兼容";
     public string[] NativeSeeds { get; set; } = [];
     public string[] SeedTraits { get; set; } = [];
     public string? Source { get; set; }

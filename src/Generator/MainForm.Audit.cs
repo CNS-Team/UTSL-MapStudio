@@ -20,7 +20,7 @@ internal sealed partial class MainForm
         Check("window_visible_and_has_handle", () => Visible && Handle != IntPtr.Zero);
         Check("large_master_default_preserved", () => GetOptions() is { Width: 8400, Height: 2400, Difficulty: 2 });
         Check("eleven_styles_preserved", () => style.Items.Count == 11);
-        Check("continuous_and_independent_modes_available", () => layout.Items.Count == 2);
+        Check("continuous_and_independent_modes_available", () => layout.Items.Count == 3);
         Check("nine_foundation_choices_preserved", () => foundationChecks.Count == 9);
         Check("seam80_and_inset40_unchanged", () => GetOptions().Overlap == 80 && GetOptions().EdgeInset == 40);
         Check("main_world_default_name", () => GetOptions().Name == "泰拉大陆");
@@ -33,6 +33,7 @@ internal sealed partial class MainForm
         Append("UI audit: local-only; no worker, server or game connection."); Check("log_append_visible", () => log.Text.Contains("UI audit")); Snap("02-macos-logs");
         logsButton.PerformClick(); Check("logs_close_actual_click", () => !logDrawer.Visible);
         bool before = seams.Checked; seams.Checked = !before; Check("seams_switch_updates_canvas", () => canvas.ShowSeams == seams.Checked); seams.Checked = before;
+        layout.SelectedIndex = 2; Check("land_mode_options_resolver", () => GetOptions().WorldLayout == "land-stitch");
         layout.SelectedIndex = 1; Check("normal_mode_options_resolver", () => GetOptions().WorldLayout == "normal-stitch"); Snap("03-macos-standard-mode"); layout.SelectedIndex = 0;
         var options = new Options { Width = 4200, Height = 1200, Output = output.Text };
         if (preview != null && File.Exists(preview))

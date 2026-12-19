@@ -11,6 +11,32 @@ internal static class NormalWorldTests
         void Check(string name, Func<bool> test) { try { if (!test()) throw new Exception("assertion false"); checks.Add(new { name, pass = true }); passed++; } catch (Exception ex) { checks.Add(new { name, pass = false, error = ex.ToString() }); failed++; } }
         bool Reject(Action a) { try { a(); return false; } catch { return true; } }
         Check("normal_layout_valid", () => { new Options { WorldLayout = "normal-stitch", Output = output }.Validate(); return true; });
+        Check("land_stitch_layout_valid", () => { new Options { WorldLayout = "land-stitch", Output = output }.Validate(); return true; });
+        foreach (string layout in new[] { "continuous", "normal-stitch", "land-stitch" })
+        foreach (string mode in new[] { "兼容", "独立世界", "统一生存", "分区生存" })
+            Check("export_" + layout + "_" + mode, () =>
+            {
+                var request = System.Text.Json.JsonSerializer.Deserialize<Options>("{\"SurvivalMode\":\"" + mode + "\"}")!;
+                request.Output = Path.Combine(output, layout, mode);
+                request.WorldLayout = layout;
+                request.Validate();
+                Pipeline.WriteConfigs(request.Output, request, 0);
+                string folder = Path.Combine(request.Output, "config-fragments");
+                var edge = Files.Read<System.Text.Json.JsonElement>(Path.Combine(folder, "EdgeStitch.json"));
+                var route = Files.Read<System.Text.Json.JsonElement>(Path.Combine(folder, "seam-routing-contract.json"));
+                bool survival = mode is "统一生存" or "分区生存";
+                return edge.GetProperty("生存模式").GetString() == mode &&
+                    edge.GetProperty("首尾相连成环").GetBoolean() == survival &&
+                    edge.GetProperty("落点内缩_格").GetInt32() == (survival ? 1 : 2) &&
+                    edge.GetProperty("魔法海螺跨图").GetBoolean() == (layout != "normal-stitch") &&
+                    route.GetProperty("routes").GetArrayLength() == (survival ? 6 : 4);
+            });
+        Check("unknown_survival_rejected", () =>
+        {
+            var request = System.Text.Json.JsonSerializer.Deserialize<Options>("{\"SurvivalMode\":\"unknown\"}")!;
+            request.Output = output;
+            return Reject(() => request.Validate());
+        });
         Check("unknown_layout_rejected", () => Reject(() => new Options { WorldLayout = "wrong", Output = output }.Validate()));
         Check("normal_skyblock_conflict_rejected", () => Reject(() => new Options { WorldLayout = "normal-stitch", Style = "skyblock", Output = output }.Validate()));
         Check("normal_source_import_conflict_rejected", () => Reject(() => new Options { WorldLayout = "normal-stitch", Source = "some.wld", Output = output }.Validate()));
@@ -45,6 +71,60 @@ internal static class NormalWorldTests
         }
         Check("west_middle_full_depth_all_fields_equal", () => WorldIO.Compare(audits[0].PreparedFile, audits[1].PreparedFile, 80).Mismatches == 0);
         Check("middle_east_full_depth_all_fields_equal", () => WorldIO.Compare(audits[1].PreparedFile, audits[2].PreparedFile, 80).Mismatches == 0);
+        Check("land_stitch_preserves_two_seas_four_dry_inland_edges_and_loot", () =>
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(output, "land")).FullName;
+            var land = NormalWorlds.Prepare(inputs.ToArray(), new Options { Width = width, Height = height, WorldLayout = "land-stitch" }, dir, CancellationToken.None);
+            for (int i = 0; i < 3; i++)
+            {
+                var w = WorldIO.Load(land[i].PreparedFile);
+                foreach (bool east in new[] { false, true })
+                {
+                    int x = east ? width - 41 : 40;
+                    if (east ? i == 2 : i == 0) { if (NormalWorlds.FindSea(w, x) != 160) return false; }
+                    else
+                    {
+                        if (Enumerable.Range(80, 140).Any(y => w.Tiles[x,y].LiquidAmount > 0)) return false;
+                        if (!Enumerable.Range(130, 60).Any(y => w.Tiles[x,y].IsActive && w.Tiles[x,y].Type == 2)) return false;
+                    }
+                }
+                if (w.Chests.Single().Items[0].StackSize != 17) return false;
+            }
+            return WorldIO.Compare(land[0].PreparedFile, land[1].PreparedFile, 80).Mismatches == 0 &&
+                WorldIO.Compare(land[1].PreparedFile, land[2].PreparedFile, 80).Mismatches == 0 &&
+                WorldIO.Compare(land[2].PreparedFile, land[0].PreparedFile, 80).Mismatches == 0;
+        });
+        Check("land_stitch_coast_reaches_native_beach_without_cliff_or_water_wall", () =>
+        {
+            var low = WorldIO.Load(inputs[2]);
+            for (int d = 0; d < 220; d++)
+            foreach (int x in new[] { d, width - 1 - d })
+            {
+                for (int y = 100; y < 340; y++)
+                    low.Tiles[x,y] = y < 260 ? new Tile() : y < 330
+                        ? new Tile { LiquidType = LiquidType.Water, LiquidAmount = 255 }
+                        : new Tile { IsActive = true, Type = 53 };
+                low.Tiles[x,400 + d % 12] = new Tile { IsActive = true, Type = 0 };
+            }
+            for (int d = 220; d < 245; d++)
+            foreach (int x in new[] { d, width - 1 - d })
+                for (int y = 150; y < 265; y++)
+                    low.Tiles[x,y] = y < 260 ? new Tile() : new Tile { IsActive = true, Type = 53 };
+            string path = Path.Combine(output, "low-coast.wld");
+            WorldIO.Save(low, path);
+            var dir = Directory.CreateDirectory(Path.Combine(output, "low-coast")).FullName;
+            var result = NormalWorlds.Prepare([inputs[0], inputs[1], path], new Options { Width = width, Height = height, WorldLayout = "land-stitch" }, dir, CancellationToken.None);
+            var east = WorldIO.Load(result[2].PreparedFile);
+            int last = 0;
+            for (int x = 40; x <= 220; x++)
+            {
+                int y = Enumerable.Range(50, 300).First(i => east.Tiles[x,i].IsActive);
+                if (last > 0 && Math.Abs(last - y) > 2) return false;
+                if (Enumerable.Range(50, y - 50).Any(i => east.Tiles[x,i].LiquidAmount > 0)) return false;
+                last = y;
+            }
+            return Enumerable.Range(0, 220).Any(d => east.Tiles[width - 1 - d, result[2].SeaY - 1].IsActive);
+        });
         var bad = WorldIO.Load(inputs[0]); bad.Chests.Add(new Chest(40, 180, "保护"));
         for (int dx = 0; dx < 2; dx++) for (int dy = 0; dy < 2; dy++) bad.Tiles[40 + dx, 180 + dy] = new Tile { IsActive = true, Type = 21, U = (short)(dx * 18), V = (short)(dy * 18) };
         string blocked = Path.Combine(output, "blocked.wld"); WorldIO.Save(bad, blocked); bad.Tiles = null!; WorldIO.Collect();

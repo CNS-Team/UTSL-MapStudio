@@ -16,6 +16,7 @@ public sealed class Options
     public bool UniqueOverlapLoot { get; set; } = false;
     public string Style { get; set; } = "classic";
     public string WorldLayout { get; set; } = "continuous";
+    public string SurvivalMode { get; set; } = "兼容";
     public string[] NativeSeeds { get; set; } = [];
     public string[] SeedTraits { get; set; } = [];
     public FoundationOptions Foundations { get; set; } = new();
@@ -29,8 +30,9 @@ public sealed class Options
     {
         _ = Live.StyleCatalog.Get(Style);
         Live.SeedCatalog.ValidateForStyle(Style, NativeSeeds, SeedTraits);
-        if (WorldLayout is not ("continuous" or "normal-stitch")) throw new ArgumentException("未知三图生成方式。");
-        if (WorldLayout == "normal-stitch" && (Style != "classic" || Source != null || NativeSeeds.Length > 0 || SeedTraits.Length > 0))
+        if (SurvivalMode is not ("兼容" or "独立世界" or "统一生存" or "分区生存")) throw new ArgumentException("未知生存模式。");
+        if (WorldLayout is not ("continuous" or "normal-stitch" or "land-stitch")) throw new ArgumentException("未知三图生成方式。");
+        if (WorldLayout != "continuous" && (Foundations.Mode == "enabled" || Style != "classic" || Source != null || NativeSeeds.Length > 0 || SeedTraits.Length > 0))
             throw new ArgumentException("独立标准三世界用于原版普通地形，不能导入单张母图；特殊样式/空岛请使用连续母图模式。");
         Foundations.Validate();
         if (PreviewIntervalMs is < 500 or > 5000) throw new ArgumentException("预览刷新间隔必须在500..5000ms内。");

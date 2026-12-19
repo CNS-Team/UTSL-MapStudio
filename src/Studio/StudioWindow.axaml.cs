@@ -11,6 +11,7 @@ using ThreeWorlds.Live;
 namespace MapStudio;
 public sealed partial class StudioWindow : Window
 {
+    static readonly string[] SurvivalModes = ["兼容", "独立世界", "统一生存", "分区生存"];
     readonly Dictionary<string, CheckBox> features = [];
     readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromMilliseconds(400) };
     Process? runner; string? cancelFile, previewDirectory, source; StudioOptions? active; bool polling, closeAfterCancel;
@@ -22,7 +23,8 @@ public sealed partial class StudioWindow : Window
     {
         InitializeComponent();
         StyleChoice.ItemsSource = StyleCatalog.All.Select(s => s.Name).ToArray(); StyleChoice.SelectedIndex = 0;
-        LayoutChoice.ItemsSource = new[] { "连续母图 · 整体切片", "独立标准三世界 · 同海平面" }; LayoutChoice.SelectedIndex = 0;
+        LayoutChoice.ItemsSource = new[] { "连续母图 · 整体切片", "独立标准三世界 · 同海平面", "独立生态大陆 · 两片外海" }; LayoutChoice.SelectedIndex = 0;
+        SurvivalChoice.ItemsSource = new[] { "生存规则 · 兼容", "独立世界", "统一生存", "分区生存" }; SurvivalChoice.SelectedIndex = 0;
         SizeChoice.ItemsSource = new[] { "大世界 8400 × 2400", "中世界 6400 × 1800", "小世界 4200 × 1200" }; SizeChoice.SelectedIndex = 0;
         DifficultyChoice.ItemsSource = new[] { "普通", "专家", "大师", "旅行" }; DifficultyChoice.SelectedIndex = 2;
         FoundationChoice.ItemsSource = new[] { "空岛自动补全", "自定义补全", "保持纯原生" }; FoundationChoice.SelectedIndex = 0;
@@ -33,7 +35,7 @@ public sealed partial class StudioWindow : Window
         ConfigureParameterTips(); UpdateSeedSummary();
         MapView.PositionChanged = text => FooterText.Text = text;
         SeamsCheck.IsCheckedChanged += (_, _) => { MapView.ShowSeams = SeamsCheck.IsChecked == true; MapView.InvalidateVisual(); };
-        LayoutChoice.SelectionChanged += (_, _) => { ModeHint.Text = LayoutChoice.SelectedIndex == 1 ? "三张独立标准地图 · 同Y海平面接缝" : "1 西  ↔  2 中（默认） ↔  3 东"; };
+        LayoutChoice.SelectionChanged += (_, _) => { ModeHint.Text = LayoutChoice.SelectedIndex == 2 ? "独立生态 · 陆地相接 · 仅西端和东端有海" : LayoutChoice.SelectedIndex == 1 ? "三张独立标准地图 · 同Y海平面接缝" : "1 西  ↔  2 中（默认） ↔  3 东"; };
         poll.Tick += async (_, _) => await Poll(); poll.Start();
         Closing += (_, e) => { if (runner != null) { e.Cancel = true; closeAfterCancel = true; RequestCancel(); } };
         Closed += (_, _) => poll.Stop();
@@ -55,7 +57,7 @@ public sealed partial class StudioWindow : Window
     {
         var dims = SizeChoice.SelectedIndex == 0 ? (8400, 2400) : SizeChoice.SelectedIndex == 1 ? (6400, 1800) : (4200, 1200);
         return new() { Name = WorldName.Text?.Trim() ?? "", Seed = Seed.Text?.Trim() ?? "", Width = dims.Item1, Height = dims.Item2, Difficulty = DifficultyChoice.SelectedIndex,
-            Style = StyleCatalog.All[StyleChoice.SelectedIndex].Id, WorldLayout = LayoutChoice.SelectedIndex == 1 ? "normal-stitch" : "continuous", Source = source, NativeSeeds = nativeSeeds.ToArray(), SeedTraits = seedTraits.ToArray(),
+            Style = StyleCatalog.All[StyleChoice.SelectedIndex].Id, WorldLayout = LayoutChoice.SelectedIndex switch { 1 => "normal-stitch", 2 => "land-stitch", _ => "continuous" }, SurvivalMode = SurvivalModes[SurvivalChoice.SelectedIndex], Source = source, NativeSeeds = nativeSeeds.ToArray(), SeedTraits = seedTraits.ToArray(),
             LivePreview = LiveCheck.IsChecked == true, PreviewIntervalMs = new[] { 500, 1000, 2000, 5000 }[RefreshChoice.SelectedIndex], Output = OutputPath.Text?.Trim() ?? "",
             Foundations = new() { Mode = new[] { "skyblock-auto", "enabled", "disabled" }[FoundationChoice.SelectedIndex], Features = features.Where(p => p.Value.IsChecked == true).Select(p => p.Key).ToArray() } };
     }
@@ -63,7 +65,9 @@ public sealed partial class StudioWindow : Window
     {
         WorldName.Text = o.Name; Seed.Text = o.Seed; SizeChoice.SelectedIndex = o.Width == 8400 ? 0 : o.Width == 6400 ? 1 : 2; DifficultyChoice.SelectedIndex = o.Difficulty;
         nativeSeeds = o.NativeSeeds.ToArray(); seedTraits = o.SeedTraits.ToArray(); UpdateSeedSummary();
-        StyleChoice.SelectedIndex = Array.FindIndex(StyleCatalog.All, s => s.Id == o.Style); LayoutChoice.SelectedIndex = o.WorldLayout == "normal-stitch" ? 1 : 0;
+        StyleChoice.SelectedIndex = Array.FindIndex(StyleCatalog.All, s => s.Id == o.Style); LayoutChoice.SelectedIndex = o.WorldLayout switch { "normal-stitch" => 1, "land-stitch" => 2, _ => 0 };
+        int survival = Array.IndexOf(SurvivalModes, o.SurvivalMode);
+        SurvivalChoice.SelectedIndex = survival >= 0 ? survival : throw new ArgumentException("未知生存模式。");
         LiveCheck.IsChecked = o.LivePreview; OutputPath.Text = o.Output; source = o.Source; ImportButton.Content = source == null ? "导入母图…" : "已导入母图";
         FoundationChoice.SelectedIndex = Array.IndexOf(new[] { "skyblock-auto", "enabled", "disabled" }, o.Foundations.Mode);
         RefreshChoice.SelectedIndex = Array.IndexOf(new[] { 500, 1000, 2000, 5000 }, o.PreviewIntervalMs);
@@ -97,7 +101,7 @@ public sealed partial class StudioWindow : Window
             var o = Options();
             if (string.IsNullOrWhiteSpace(o.Name) || string.IsNullOrWhiteSpace(o.Output)) throw new ArgumentException("请填写世界名称和输出目录。");
             SeedCatalog.ValidateForStyle(o.Style, o.NativeSeeds, o.SeedTraits);
-            if (o.WorldLayout == "normal-stitch" && (o.Style != "classic" || o.Source != null || o.Foundations.Mode == "enabled" || o.NativeSeeds.Length > 0 || o.SeedTraits.Length > 0)) throw new ArgumentException("独立标准三世界仅用于正常原版地形；特殊样式/种子特性/导入母图/自定义补全请选连续母图。");
+            if (o.WorldLayout != "continuous" && (o.Style != "classic" || o.Source != null || o.Foundations.Mode == "enabled" || o.NativeSeeds.Length > 0 || o.SeedTraits.Length > 0)) throw new ArgumentException("两种独立模式仅用于正常原版地形；特殊样式/种子特性/导入母图/自定义补全请选连续母图。");
             if (!File.Exists(Program.Runner)) throw new FileNotFoundException("本地生成引擎缺失。", Program.Runner);
             string job = Path.Combine(Program.RuntimeRoot, "运行记录", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")); Directory.CreateDirectory(job);
             string request = Path.Combine(job, "request.json"); cancelFile = Path.Combine(job, "cancel.request"); Data.Write(request, o);
@@ -153,6 +157,7 @@ public sealed partial class StudioWindow : Window
     void LogsClick(object? s, RoutedEventArgs e) => LogPanel.IsVisible = !LogPanel.IsVisible;
     void SettingsClick(object? s, RoutedEventArgs e) => SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
     void ContinuousClick(object? s, RoutedEventArgs e) { if (runner == null) LayoutChoice.SelectedIndex = 0; }
+    void LandClick(object? s, RoutedEventArgs e) { if (runner == null) LayoutChoice.SelectedIndex = 2; }
     void NormalClick(object? s, RoutedEventArgs e) { if (runner == null) LayoutChoice.SelectedIndex = 1; }
     void NewClick(object? s, RoutedEventArgs e) { if (runner != null) return; OutputPath.Text = Data.NewOutput(); source = null; ImportButton.Content = "导入母图…"; MapView.Clear(); }
     void CancelClick(object? s, RoutedEventArgs e) => RequestCancel();

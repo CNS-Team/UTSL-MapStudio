@@ -18,7 +18,7 @@
         <Grid ColumnDefinitions="*,Auto">
           <Menu Background="Transparent" VerticalAlignment="Center">
             <MenuItem Header="文件"><MenuItem Header="新建地图项目" Click="NewClick"/><MenuItem Header="导入连续母图…" Click="ImportClick"/><MenuItem Header="打开地图文件夹" Click="MapsClick"/></MenuItem>
-            <MenuItem Header="世界设置"><MenuItem Header="显示 / 收起参数" Click="SettingsClick"/><MenuItem Header="种子特性合集…" Click="SeedsClick"/><MenuItem Header="参数说明…" Click="ParametersClick"/><Separator/><MenuItem Header="连续母图模式" Click="ContinuousClick"/><MenuItem Header="独立标准三世界" Click="NormalClick"/></MenuItem>
+            <MenuItem Header="世界设置"><MenuItem Header="显示 / 收起参数" Click="SettingsClick"/><MenuItem Header="种子特性合集…" Click="SeedsClick"/><MenuItem Header="参数说明…" Click="ParametersClick"/><Separator/><MenuItem Header="连续母图模式" Click="ContinuousClick"/><MenuItem Header="独立标准三世界" Click="NormalClick"/><MenuItem Header="独立生态大陆" Click="LandClick"/></MenuItem>
             <MenuItem Header="预览"><MenuItem Header="全景适应窗口" Click="FitClick"/><MenuItem Header="放大" Click="ZoomInClick"/><MenuItem Header="缩小" Click="ZoomOutClick"/><MenuItem Header="显示 / 隐藏日志" Click="LogsClick"/></MenuItem>
             <MenuItem Header="关于"><MenuItem Header="UTSL地图生成器" Click="AboutClick"/></MenuItem>
           </Menu>
@@ -50,10 +50,11 @@
               <WrapPanel x:Name="FeatureChecks" Orientation="Horizontal"/>
             </StackPanel>
           </Expander>
-          <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+          <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,164" ColumnSpacing="10">
             <TextBox x:Name="OutputPath" PlaceholderText="地图输出路径" ToolTip.Tip="默认输出在程序根目录的地图文件夹；每批必须使用新的空目录"/>
             <Button Grid.Column="1" Content="选择位置" Click="OutputClick"/>
             <Button Grid.Column="2" x:Name="ImportButton" Content="导入母图…" Click="ImportClick"/>
+            <ComboBox Grid.Column="3" x:Name="SurvivalChoice" ToolTip.Tip="导出 EdgeStitch 配置。兼容模式保留原有开关，独立世界关闭同步，统一生存三图转化，分区生存只转化东西图。"/>
           </Grid>
         </Grid>
       </Border>

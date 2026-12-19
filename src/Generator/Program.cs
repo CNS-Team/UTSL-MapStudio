@@ -108,7 +108,7 @@ internal static class Program
                     SelfTests.Run(args.Length > 1 ? args[1] : Path.Combine(ToolRoot, "evidence", "self-tests"));
                     return 0;
                 default:
-                    Console.WriteLine("UTSL 三联世界生成器 2.1.0\n双击启动界面；命令：generate <options.json> / plan <options.json> / verify <输出目录> / self-test <新目录>");
+                    Console.WriteLine("UTSL 三联世界生成器 2.2.0\n双击启动界面；命令：generate <options.json> / plan <options.json> / verify <输出目录> / self-test <新目录>");
                     return 2;
             }
         }

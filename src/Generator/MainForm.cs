@@ -31,7 +31,7 @@ internal sealed partial class MainForm : Form
         size.Items.AddRange(["大 · 8400 × 2400", "中 · 6400 × 1800", "小 · 4200 × 1200"]); size.SelectedIndex = 0;
         difficulty.Items.AddRange(["普通", "专家", "大师", "旅行"]); difficulty.SelectedIndex = 2;
         foreach (var s in StyleCatalog.All) style.Items.Add(s.Name); style.SelectedIndex = 0;
-        layout.Items.AddRange(["连续母图 · 整体切片", "独立标准三世界 · 同海平面"]); layout.SelectedIndex = 0;
+        layout.Items.AddRange(["连续母图 · 整体切片", "独立标准三世界 · 同海平面", "独立生态大陆 · 两片外海"]); layout.SelectedIndex = 0;
         refresh.Items.AddRange(["0.5 秒", "1 秒（推荐）", "2 秒", "5 秒"]); refresh.SelectedIndex = 1;
         foundationMode.Items.AddRange(["空岛自动补全", "自定义补全", "保持纯原生"]); foundationMode.SelectedIndex = 0; output.Text = AppPaths.NewMapFolder(Program.ToolRoot);
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty, Padding = new Padding(1) };
@@ -113,15 +113,15 @@ internal sealed partial class MainForm : Form
     Options GetOptions()
     {
         var dims = size.SelectedIndex == 0 ? (8400, 2400) : size.SelectedIndex == 1 ? (6400, 1800) : (4200, 1200);
-        return new Options { Name = name.Text.Trim(), Seed = seed.Text.Trim(), Width = dims.Item1, Height = dims.Item2, WorldLayout = layout.SelectedIndex == 1 ? "normal-stitch" : "continuous", Difficulty = difficulty.SelectedIndex, Style = StyleCatalog.All[Math.Max(0, style.SelectedIndex)].Id, LivePreview = live.Checked, Foundations = new FoundationOptions { Mode = new[] { "skyblock-auto", "enabled", "disabled" }[foundationMode.SelectedIndex], Features = foundationChecks.Where(p => p.Value.Checked).Select(p => p.Key).ToArray() }, PreviewIntervalMs = new[] { 500, 1000, 2000, 5000 }[refresh.SelectedIndex], Source = string.IsNullOrWhiteSpace(source.Text) ? null : source.Text.Trim(), Output = output.Text.Trim() };
+        return new Options { Name = name.Text.Trim(), Seed = seed.Text.Trim(), Width = dims.Item1, Height = dims.Item2, WorldLayout = layout.SelectedIndex switch { 1 => "normal-stitch", 2 => "land-stitch", _ => "continuous" }, Difficulty = difficulty.SelectedIndex, Style = StyleCatalog.All[Math.Max(0, style.SelectedIndex)].Id, LivePreview = live.Checked, Foundations = new FoundationOptions { Mode = new[] { "skyblock-auto", "enabled", "disabled" }[foundationMode.SelectedIndex], Features = foundationChecks.Where(p => p.Value.Checked).Select(p => p.Key).ToArray() }, PreviewIntervalMs = new[] { 500, 1000, 2000, 5000 }[refresh.SelectedIndex], Source = string.IsNullOrWhiteSpace(source.Text) ? null : source.Text.Trim(), Output = output.Text.Trim() };
     }
     void ApplyOptions(Options o)
     {
-        name.Text = o.Name; seed.Text = o.Seed; size.SelectedIndex = o.Width == 8400 ? 0 : o.Width == 6400 ? 1 : 2; layout.SelectedIndex = o.WorldLayout == "normal-stitch" ? 1 : 0; difficulty.SelectedIndex = o.Difficulty; style.SelectedIndex = Array.FindIndex(StyleCatalog.All, s => s.Id == o.Style); source.Text = o.Source ?? ""; output.Text = o.Output; live.Checked = o.LivePreview; foundationMode.SelectedIndex = Array.IndexOf(new[] { "skyblock-auto", "enabled", "disabled" }, o.Foundations.Mode); foreach (var f in foundationChecks) f.Value.Checked = o.Foundations.Features.Contains(f.Key); refresh.SelectedIndex = Array.IndexOf(new[] { 500, 1000, 2000, 5000 }, o.PreviewIntervalMs); if (refresh.SelectedIndex < 0) refresh.SelectedIndex = 1;
+        name.Text = o.Name; seed.Text = o.Seed; size.SelectedIndex = o.Width == 8400 ? 0 : o.Width == 6400 ? 1 : 2; layout.SelectedIndex = o.WorldLayout switch { "normal-stitch" => 1, "land-stitch" => 2, _ => 0 }; difficulty.SelectedIndex = o.Difficulty; style.SelectedIndex = Array.FindIndex(StyleCatalog.All, s => s.Id == o.Style); source.Text = o.Source ?? ""; output.Text = o.Output; live.Checked = o.LivePreview; foundationMode.SelectedIndex = Array.IndexOf(new[] { "skyblock-auto", "enabled", "disabled" }, o.Foundations.Mode); foreach (var f in foundationChecks) f.Value.Checked = o.Foundations.Features.Contains(f.Key); refresh.SelectedIndex = Array.IndexOf(new[] { 500, 1000, 2000, 5000 }, o.PreviewIntervalMs); if (refresh.SelectedIndex < 0) refresh.SelectedIndex = 1;
     }
     void RefreshPlan()
     {
-        var o = GetOptions(); styleHint.Text = o.WorldLayout == "normal-stitch" ? "每张独立原版地图；三图海平面相同。接缝带相同Y，内陆生态保留。" : source.Text.Length > 0 ? "导入连续母图，保留原地形与种子标志。" : StyleCatalog.Get(o.Style).Description;
+        var o = GetOptions(); styleHint.Text = o.WorldLayout == "land-stitch" ? "独立生态，内侧陆地相接，仅保留东西两片外海。" : o.WorldLayout == "normal-stitch" ? "每张独立原版地图；三图海平面相同。接缝带相同Y，内陆生态保留。" : source.Text.Length > 0 ? "导入连续母图，保留原地形与种子标志。" : StyleCatalog.Get(o.Style).Description;
         plan.Text = $"西 — {o.Name}（默认）— 东\n{o.Width:N0} × {o.Height:N0} / 片 · 重叠 80 格\n同Y穿越 · 成功附带拼接长图"; if (cancellation == null) canvas.Configure(o);
     }
 }

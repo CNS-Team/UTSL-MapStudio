@@ -29,7 +29,7 @@ public sealed partial class StudioWindow
         Check("no_console_window", () => GetConsoleWindow() == IntPtr.Zero);
         Check("default_large_master", () => Options() is { Width: 8400, Height: 2400, Difficulty: 2 });
         Check("eleven_original_styles_retained", () => StyleChoice.ItemCount == 11);
-        Check("two_generation_modes", () => LayoutChoice.ItemCount == 2);
+        Check("three_generation_modes", () => LayoutChoice.ItemCount == 3);
         Check("nine_environment_checks", () => features.Count == 9);
         Check("root_map_output", () => Path.GetDirectoryName(OutputPath.Text) == Program.MapsRoot);
         Check("legacy_engine_exists", () => File.Exists(Program.Runner));
@@ -89,6 +89,19 @@ public sealed partial class StudioWindow
         Check("actual_log_append", () => LogText.Text!.Contains("Actual Avalonia")); await Snapshot(Path.Combine(directory, "02-dark-logs.png")); LogsClick(null, null!);
         bool previous = SeamsCheck.IsChecked == true; SeamsCheck.IsChecked = !previous;
         Check("seam_toggle_propagated", () => MapView.ShowSeams == !previous); SeamsCheck.IsChecked = previous;
+        LayoutChoice.SelectedIndex = 2; Check("land_mode_resolved", () => Options().WorldLayout == "land-stitch");
+        Check("survival_mode_independent_of_layout", () =>
+        {
+            var mode = this.FindControl<ComboBox>("SurvivalChoice");
+            if (mode == null || mode.SelectedIndex != 0) return false;
+            mode.SelectedIndex = 3;
+            var selected = Options();
+            mode.SelectedIndex = 1;
+            Apply(selected);
+            bool valid = mode.SelectedIndex == 3 && System.Text.Json.JsonSerializer.SerializeToElement(Options()).GetProperty("SurvivalMode").GetString() == "分区生存" && Options().WorldLayout == "land-stitch";
+            mode.SelectedIndex = 0;
+            return valid;
+        });
         NormalClick(null, null!); Check("normal_mode_resolved", () => Options().WorldLayout == "normal-stitch"); ContinuousClick(null, null!);
         Check("continuous_mode_resolved", () => Options().WorldLayout == "continuous");
         if (preview != null && File.Exists(preview))
