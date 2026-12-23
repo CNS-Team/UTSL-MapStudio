@@ -113,7 +113,7 @@ public sealed partial class StudioWindow
         Check("continuous_mode_resolved", () => Options().WorldLayout == "continuous");
         if (preview != null && File.Exists(preview))
         {
-            MapView.LoadPanorama(preview, new StudioOptions { Width = 4200, Height = 1200 }); Check("real_saved_world_panorama_loaded", () => MapView.HasFrame);
+            await MapView.LoadPanoramaAsync(preview, new StudioOptions { Width = 4200, Height = 1200 }); Check("real_saved_world_panorama_loaded", () => MapView.HasFrame);
             ZoomInClick(null, null!); Check("zoom_changes_actual_canvas", () => MapView.ZoomFactor > 1); FitClick(null, null!); Check("fit_resets_zoom", () => MapView.ZoomFactor == 1);
             await Snapshot(Path.Combine(directory, "03-dark-real-panorama.png"));
         }

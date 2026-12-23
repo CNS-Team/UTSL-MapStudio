@@ -27,8 +27,8 @@ public sealed class LiveMap : Control
         using (var fb = next.Lock()) for (int y = 0; y < f.Height; y++) Marshal.Copy(f.Pixels, y * f.Width, fb.Address + y * fb.RowBytes, f.Width);
         var old = image; image = next; old?.Dispose(); worldWidth = f.WorldWidth; worldHeight = f.WorldHeight; Sequence = f.Sequence; InvalidateVisual();
     }
-    public void LoadPanorama(string path, StudioOptions o)
-    { var next = new Bitmap(path); var old = image; image = next; old?.Dispose(); worldWidth = o.SourceWidth; worldHeight = o.Height; Configure(o); Sequence++; Fit(); }
+    public async Task LoadPanoramaAsync(string path, StudioOptions o)
+    { var next = await Task.Run(() => new Bitmap(path)); var old = image; image = next; old?.Dispose(); worldWidth = o.SourceWidth; worldHeight = o.Height; Configure(o); Sequence++; Fit(); }
     Rect ImageRect()
     {
         if (image == null) return default; double fit = Math.Min(Math.Max(1, Bounds.Width - 44) / image.PixelSize.Width, Math.Max(1, Bounds.Height - 74) / image.PixelSize.Height);

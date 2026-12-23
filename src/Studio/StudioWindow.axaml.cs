@@ -92,18 +92,50 @@ public sealed partial class StudioWindow : Window
         if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(() => Append(text)); return; }
         string current = LogText.Text ?? ""; if (current.Length > 100_000) current = current[^60_000..]; LogText.Text = current + $"[{DateTime.Now:HH:mm:ss}] {text}\n"; LogText.CaretIndex = LogText.Text.Length;
     }
+    readonly object messagesGate = new();
+    readonly Queue<string> messages = new();
+    string? pendingPreview, pendingStage;
+    bool scheduled;
     void Receive(string line)
     {
-        Dispatcher.UIThread.Post(() =>
+        lock (messagesGate)
+        {
+            // Keep the full stream on disk. Only the last messages need painting.
+            if (line.StartsWith("UI_PREVIEW ", StringComparison.Ordinal)) pendingPreview = line;
+            else if (line.StartsWith("UI_STAGE ", StringComparison.Ordinal)) pendingStage = line;
+            else {
+                if (messages.Count >= 512) messages.Dequeue();
+                messages.Enqueue(line);
+            }
+            if (scheduled) return;
+            scheduled = true;
+        }
+        Dispatcher.UIThread.Post(FlushMessages, DispatcherPriority.Background);
+    }
+    void FlushMessages()
+    {
+        string[] batch;
+        lock (messagesGate)
+        {
+            if (pendingPreview != null) messages.Enqueue(pendingPreview);
+            if (pendingStage != null) messages.Enqueue(pendingStage);
+            pendingPreview = pendingStage = null;
+            batch = messages.ToArray();
+            messages.Clear();
+            scheduled = false;
+        }
+        var text = new System.Text.StringBuilder();
+        foreach (var line in batch)
         {
             try
             {
-                if (line.StartsWith("UI_PREVIEW ")) { using var d = JsonDocument.Parse(line[11..]); previewDirectory = d.RootElement.GetProperty("directory").GetString(); MapView.Clear(); MapView.ShowSeams = d.RootElement.GetProperty("mother").GetBoolean() && SeamsCheck.IsChecked == true; return; }
-                if (line.StartsWith("UI_STAGE ")) { using var d = JsonDocument.Parse(line[9..]); StatusText.Text = d.RootElement.GetProperty("text").GetString(); return; }
+                if (line.StartsWith("UI_PREVIEW ")) { using var d = JsonDocument.Parse(line[11..]); previewDirectory = d.RootElement.GetProperty("directory").GetString(); MapView.Clear(); MapView.ShowSeams = d.RootElement.GetProperty("mother").GetBoolean() && SeamsCheck.IsChecked == true; continue; }
+                if (line.StartsWith("UI_STAGE ")) { using var d = JsonDocument.Parse(line[9..]); StatusText.Text = d.RootElement.GetProperty("text").GetString(); continue; }
             }
-            catch (JsonException) { }
-            Append(line);
-        });
+            catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { }
+            text.AppendLine(line);
+        }
+        if (text.Length > 0) Append(text.ToString(Math.Max(0, text.Length-16000), Math.Min(16000,text.Length)).TrimEnd());
     }
     static ProcessStartInfo CreateRunnerInfo() => new(Program.Runner) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
         RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
@@ -124,15 +156,17 @@ public sealed partial class StudioWindow : Window
             active = o; frames = 0; MapView.Clear(); MapView.Configure(o); previewDirectory = null; elapsed.Restart();
             GenerateButton.IsEnabled = false; CancelButton.IsEnabled = true; SettingsPanel.IsEnabled = false; NativeProgress.Value = 0;
             runner = Process.Start(psi) ?? throw new IOException("无法启动本地生成引擎。");
+            try { runner.PriorityClass = ProcessPriorityClass.BelowNormal; }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Append("无法降低生成进程优先级 · " + e.Message); }
             Data.Write(Path.Combine(job, "launch.json"), new { pid = runner.Id, path = Program.Runner, runner.StartTime, productionTouched = false, cancellationPolicy = "request-file -> runner token -> only owned worker PID; no process-name/tree kills" });
             using var stdout = new StreamWriter(Path.Combine(job, "stdout.log")); using var stderr = new StreamWriter(Path.Combine(job, "stderr.log"));
-            async Task Drain(StreamReader stream, StreamWriter file) { while (await stream.ReadLineAsync() is { } line) { await file.WriteLineAsync(line); await file.FlushAsync(); Receive(line); } }
+            async Task Drain(StreamReader stream, StreamWriter file) { while (await stream.ReadLineAsync().ConfigureAwait(false) is { } line) { await file.WriteLineAsync(line).ConfigureAwait(false); Receive(line); } await file.FlushAsync().ConfigureAwait(false); }
             var outTask = Drain(runner.StandardOutput, stdout); var errTask = Drain(runner.StandardError, stderr);
-            await runner.WaitForExitAsync(); await Task.WhenAll(outTask, errTask); await Poll();
+            await runner.WaitForExitAsync(); await Task.WhenAll(outTask, errTask); FlushMessages(); await Poll(); previewDirectory = null;
             success = runner.ExitCode == 0 && File.Exists(Path.Combine(o.Output, "COMPLETE.json"));
             if (success)
             {
-                MapView.LoadPanorama(Path.Combine(o.Output, "三联世界长图.png"), o); MapView.ShowSeams = SeamsCheck.IsChecked == true; NativeProgress.Value = 100;
+                await MapView.LoadPanoramaAsync(Path.Combine(o.Output, "三联世界长图.png"), o); MapView.ShowSeams = SeamsCheck.IsChecked == true; NativeProgress.Value = 100;
                 StatusText.Text = "生成完成 · 三张地图与接缝已验证，长图已附带"; FrameText.Text = "可在地图文件夹查看 .wld、三联世界长图与校验记录；真人切换/渲染未验证。";
             }
             else { StatusText.Text = File.Exists(cancelFile) ? "已取消 · 不完整目录不能部署" : "生成失败 · 请查看运行日志"; LogPanel.IsVisible = true; }
@@ -141,7 +175,7 @@ public sealed partial class StudioWindow : Window
         catch (Exception ex) { StatusText.Text = "未完成 · " + ex.Message; Append(ex.ToString()); LogPanel.IsVisible = true; }
         finally
         {
-            elapsed.Stop(); runner?.Dispose(); runner = null; active = null; cancelFile = null; GenerateButton.IsEnabled = true; CancelButton.IsEnabled = false; SettingsPanel.IsEnabled = true;
+            elapsed.Stop(); runner?.Dispose(); runner = null; previewDirectory = null; active = null; cancelFile = null; GenerateButton.IsEnabled = true; CancelButton.IsEnabled = false; SettingsPanel.IsEnabled = true;
             ProgressText.Text = "用时 " + elapsed.Elapsed.ToString(@"hh\:mm\:ss"); if (closeAfterCancel) Close();
         }
         return success;

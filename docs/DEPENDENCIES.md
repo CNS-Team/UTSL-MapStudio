@@ -30,6 +30,6 @@ Terraria 1.4.6.2 使用 [官方 OTAPI.Upcoming 3.3.18](https://www.nuget.org/pac
 ## 构建与运行区别
 
 - GUI 可单独构建，完整生成流水线则必须恢复引擎和 TEdit 输入。
-- Worker 目标为 net9.0；运行需 .NET 9 运行时。GUI / 流水线目标为 net10.0-windows，需 Windows Desktop 运行时。
+- Worker 目标为 net10.0。GUI 和流水线目标为 net10.0-windows。安装系统 .NET 10 Desktop Runtime x64 即可。
 - 引擎被离线 worker 加载，用于生成 / 读图；生成器不因此启动游戏监听端口或装载生产插件。
 - CI 不持有上述引擎，因此只跑 GUI 构建和源码边界检查，不能以 CI 绿色冒充世界生成或真人 E2E PASS。

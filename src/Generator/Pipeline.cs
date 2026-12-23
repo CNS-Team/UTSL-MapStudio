@@ -162,6 +162,8 @@ internal sealed partial class Pipeline(Action<string> log)
         if (load != null) psi.ArgumentList.Add(load);
         psi.ArgumentList.Add("--request=" + request);
         using var process = Process.Start(psi) ?? throw new IOException("原生生成进程无法创建。");
+        try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { log("无法降低原生生成优先级 · " + e.Message); }
         log($"本地worker PID={process.Id}；不启动游戏监听、不加载插件。");
         Directory.CreateDirectory(Path.GetDirectoryName(work)!);
         using var stdout = new StreamWriter(work + ".stdout.log", false, Encoding.UTF8) { AutoFlush = true };

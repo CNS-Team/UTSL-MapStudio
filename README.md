@@ -39,7 +39,7 @@ dependency-manifest.json   本地原生引擎 / TEdit 依赖的 bytes / SHA256 �
 
 ## 构建
 
-需要 Windows x64、PowerShell 7、.NET 10 SDK（GUI / 流水线）及 .NET 9 运行时（worker）。GUI 的 NuGet 版本由 `src/Studio/packages.lock.json` 锁定。
+需要 Windows x64、PowerShell 7、.NET 10 SDK（编译）。工坊及生成进程使用系统 .NET 10 Desktop Runtime x64。GUI 的 NuGet 版本由 `src/Studio/packages.lock.json` 锁定。
 
 完整生成器还需要用户自行提供的[官方 OTAPI.Upcoming 3.3.18](https://www.nuget.org/packages/OTAPI.Upcoming/3.3.18) 和 TEdit 精确依赖；**仅克隆仓库不等于已具备完整生成环境**。NuGet 还原官方包，仓库不分发引擎 DLL，也不接受用不匹配 DLL 凑引用。来源边界见 [依赖说明](docs/DEPENDENCIES.md)。
 
